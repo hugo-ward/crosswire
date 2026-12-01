@@ -1,0 +1,4 @@
+news.db
+news.db-*
+server.log
+__pycache__/

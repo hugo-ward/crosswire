@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crosswire</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fffdf9; --ink: #1d1b18; --muted: #6f6a62; --line: #e4ded4;
+    --accent: #8a3b12; --chip: #ece6dc;
+    --wsj: #2b2b2b; --ft: #c0567a; --nyt: #3a5a8c; --guardian: #0b6e78; --bbc: #a3241b;
+    --serif: "Iowan Old Style", "Charter", Georgia, ui-serif, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161513; --card: #1f1d1a; --ink: #ece7df; --muted: #9a9389; --line: #34302b;
+      --accent: #e39b6b; --chip: #2b2824; --wsj: #cfcac2; --ft: #e48aa8; --nyt: #8eaee0; --guardian: #6cc3c9; --bbc: #e8877d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .brand { font: 700 22px/1 var(--serif); letter-spacing: -0.01em; margin-right: 6px; }
+  .brand span { color: var(--accent); }
+  nav { display: flex; gap: 2px; }
+  nav button { background: none; border: 0; padding: 6px 11px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+  nav button.on { background: var(--chip); color: var(--ink); font-weight: 600; }
+  .grow { flex: 1; }
+  .search { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 10px; width: 220px; }
+  .src-toggle { display: flex; gap: 6px; }
+  .src-toggle button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 10px;
+    cursor: pointer; font-size: 13px; font-weight: 600; opacity: .4; }
+  .src-toggle button.on { opacity: 1; }
+  .ghost { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 13px; }
+  .ghost:hover { border-color: var(--muted); }
+  label.chk { font-size: 13px; color: var(--muted); display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .status { font-size: 12px; color: var(--muted); max-width: 1240px; margin: 0 auto; padding: 0 24px 8px; display: flex; gap: 14px; }
+  .status .warn { color: var(--accent); }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
+  .empty { color: var(--muted); padding: 60px 0; text-align: center; }
+
+  .story { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; margin-bottom: 14px; }
+  .story.allread { opacity: .55; }
+  .s-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .kicker { font: 600 12px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+  .kicker.terms { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .coverage { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dots { display: inline-flex; gap: 3px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .s-actions { margin-left: auto; display: flex; gap: 6px; }
+  .s-actions button { font-size: 12px; padding: 3px 9px; }
+  .breaking { font: 700 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #fff;
+    background: #b3261e; padding: 3px 6px; border-radius: 4px; }
+  .single .breaking { display: inline-block; margin-bottom: 5px; }
+  .followtag { font-size: 11px; background: var(--chip); padding: 2px 7px; border-radius: 999px; color: var(--muted); }
+
+  .s-body { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; }
+  .summary { border-left: 1px solid var(--line); padding-left: 18px; }
+  .summary h4 { font: 700 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 12px 0 8px; }
+  .summary p { font: 14.5px/1.55 var(--serif); margin: 0; }
+  .summary .pending { color: var(--muted); font-style: italic; font-size: 13.5px; }
+  @media (max-width: 1000px) { .s-body { grid-template-columns: 1fr; }
+    .summary { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); } }
+  .summary .upd { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .summary .update { background: var(--chip); border-radius: 8px; padding: 2px 12px 10px; margin-top: 10px; }
+  .summary .update h4 { color: var(--accent); margin-top: 10px; }
+  .summary .update p { font-size: 14px; }
+  .conflicts { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.45; }
+  .conflicts li + li { margin-top: 5px; }
+  .s-sum { margin-top: 10px; border-left: 3px solid var(--line); padding: 0 0 0 12px; font: 14.5px/1.5 var(--serif); }
+  .s-sum b { font: 700 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: block; margin: 4px 0 6px; }
+  [data-nav].focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  body.nofilters #srcs, body.nofilters #q, body.nofilters label.chk { display: none; }
+
+  /* ---- Briefing ---- */
+  .briefing, .timeline { max-width: 860px; margin: 0 auto; }
+  .b-head, .t-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 4px 0 6px; }
+  .b-head h1, .t-head h1 { font: 700 32px/1.1 var(--serif); margin: 0; letter-spacing: -0.015em; }
+  .b-head span, .t-head span { color: var(--muted); font-size: 13px; }
+  .briefing h2, .t-day { font: 700 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent);
+    margin: 26px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .b-item { display: grid; grid-template-columns: 34px 1fr; gap: 8px; padding: 14px 6px; border-bottom: 1px solid var(--line); border-radius: 6px; }
+  .b-num { font: 700 22px/1.1 var(--serif); color: var(--muted); }
+  .b-item h3, .t-entry h3 { font: 600 20px/1.25 var(--serif); margin: 0 0 6px; letter-spacing: -0.008em; }
+  .b-item p, .t-entry p { margin: 0 0 8px; font: 15.5px/1.55 var(--serif); }
+  .b-item .b-new { font-size: 14px; color: var(--muted); }
+  .b-item .b-new b, .t-entry .b-new b { color: var(--accent); font: 700 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; margin-right: 6px; }
+  .links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+  .links a { text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-weight: 600; color: var(--c); }
+  .links a:hover { border-color: var(--c); }
+  .links a.read { opacity: .5; }
+  .t-entry { display: grid; grid-template-columns: 54px 1fr; gap: 10px; padding: 12px 6px; border-radius: 6px; }
+  .t-entry + .t-entry { border-top: 1px dashed var(--line); }
+  .t-time { font-size: 12px; color: var(--muted); padding-top: 5px; }
+  .fchip .tl { font-size: 12px; color: var(--accent); }
+
+  /* ---- keyboard help ---- */
+  .help { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  .help > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 26px; min-width: 340px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .help h3 { margin: 0 0 12px; font: 700 18px var(--serif); }
+  .help table { border-collapse: collapse; font-size: 14px; }
+  .help td { padding: 4px 10px 4px 0; }
+  .help kbd { font: 600 12px ui-monospace, monospace; background: var(--chip); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+  .cols { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+  .col { border-top: 3px solid var(--c); padding-top: 9px; min-width: 0; }
+  .badge { font: 700 12px/1 var(--sans); letter-spacing: .04em; color: var(--c); }
+  .angle { font: italic 13.5px/1.4 var(--serif); color: var(--muted); margin: 6px 0 8px; }
+  .art { padding: 6px 0; }
+  .art + .art { border-top: 1px dashed var(--line); }
+  .art h3 { font: 600 17px/1.28 var(--serif); margin: 0 0 4px; letter-spacing: -0.005em; }
+  .single .art h3 { font-size: 18px; }
+  .art h3 a { text-decoration: none; }
+  .art h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .art.read h3 { color: var(--muted); font-weight: 500; }
+  .dek { margin: 0 0 4px; color: var(--ink); opacity: .82; font-size: 14px;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .xl { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .star { background: none; border: 0; cursor: pointer; padding: 0 2px; color: var(--muted); font-size: 14px; }
+  .star.on { color: var(--accent); }
+
+  .single { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding: 12px 18px; }
+  .single .badge { padding-top: 5px; }
+
+  .follows { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .fchip { background: var(--chip); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .fchip button { border: 0; background: none; cursor: pointer; color: var(--muted); }
+  .pill { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+    border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,.2); display: none; }
+
+  /* ---- Reader: picked articles as swipeable cards ---- */
+  .qbtn { background: none; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; color: var(--muted);
+    font-size: 11px; padding: 0 7px; line-height: 17px; white-space: nowrap; }
+  .qbtn:hover { border-color: var(--muted); color: var(--ink); }
+  .qbtn.on { border-color: var(--accent); color: var(--accent); }
+  nav .count { font-size: 11px; background: var(--accent); color: var(--bg); border-radius: 999px; padding: 0 6px; margin-left: 4px; font-weight: 600; }
+  nav .count:empty { display: none; }
+  body.reading #srcs, body.reading #q, body.reading label.chk { display: none; }
+
+  .reader { max-width: 760px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  .r-top { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .r-dots { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
+  .r-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); cursor: pointer; }
+  .r-dots i.on { background: var(--accent); }
+  .r-stage { position: relative; }
+  .r-viewport { overflow: hidden; border-radius: 16px; touch-action: pan-y; }
+  .r-track { display: flex; transition: transform .32s cubic-bezier(.2,.8,.2,1); will-change: transform; }
+  .r-track.dragging { transition: none; }
+  .r-slot { flex: 0 0 100%; padding: 4px; }
+  .r-card { background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 16px;
+    padding: 26px 30px 22px; height: calc(100vh - 230px); min-height: 380px; display: flex; flex-direction: column;
+    box-shadow: 0 6px 24px rgba(0,0,0,.06); cursor: grab; }
+  .r-track.dragging .r-card { cursor: grabbing; }
+  .r-body { overflow-y: auto; flex: 1; user-select: text; -webkit-user-select: text; cursor: auto; }
+  .r-img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; margin-bottom: 16px; display: block; }
+  .r-src { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .r-card h2 { font: 700 30px/1.18 var(--serif); letter-spacing: -0.012em; margin: 0 0 10px; }
+  .r-en { font: italic 16px/1.4 var(--serif); color: var(--muted); margin: -2px 0 12px; }
+  .r-sum { font: 18px/1.6 var(--serif); margin: 0 0 14px; }
+  .r-by { font-size: 13px; color: var(--muted); }
+  .r-actions { display: flex; gap: 10px; align-items: center; padding-top: 16px; border-top: 1px solid var(--line); margin-top: 12px; flex-wrap: wrap; }
+  .r-open { background: var(--accent); color: var(--bg); text-decoration: none; border-radius: 9px; padding: 9px 16px; font-weight: 600; }
+  .r-open:hover { filter: brightness(1.08); }
+  .r-actions .ghost { padding: 8px 12px; font-size: 14px; }
+  .r-actions .star { font-size: 20px; }
+  .r-actions .grow { flex: 1; }
+  .r-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 22px; line-height: 1; color: var(--ink);
+    box-shadow: 0 2px 10px rgba(0,0,0,.08); z-index: 2; }
+  .r-nav:disabled { opacity: .3; cursor: default; }
+  .r-nav.prev { left: -56px; } .r-nav.next { right: -56px; }
+  @media (max-width: 900px) { .r-nav.prev { left: 6px; } .r-nav.next { right: 6px; } }
+  .r-hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+    border-radius: 999px; padding: 8px 8px 8px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 18px rgba(0,0,0,.2); z-index: 9; }
+  .toast button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 2px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">Cross<span>wire</span></div>
+    <nav id="tabs">
+      <button data-v="briefing" title="The day's biggest stories on one page">Briefing</button>
+      <button data-v="top" data-r="world" class="on" title="Most important and breaking stories first, from any paper">Top stories</button>
+      <button data-v="all" title="Newest first">Latest</button>
+      <button data-v="top" data-r="ai" title="AI news and analysis: SemiAnalysis, Import AI, MIT Technology Review and more">AI</button>
+      <button data-v="top" data-r="sweden" title="Swedish news, most important first">Sverige</button>
+      <button data-v="top" data-r="sweden" data-lang="en" title="Swedish news translated into English">Sweden (EN)</button>
+      <button data-v="following">Following</button>
+      <button data-v="reader" title="Articles you picked to read, as swipeable cards">Reader<span class="count" id="rcount"></span></button>
+      <button data-v="saved">Saved</button>
+    </nav>
+    <div class="grow"></div>
+    <input class="search" id="q" placeholder="Search stories…" autocomplete="off">
+    <div class="src-toggle" id="srcs"></div>
+    <label class="chk"><input type="checkbox" id="hideRead"> Hide read</label>
+    <button class="ghost" id="refresh">Refresh</button>
+    <button class="ghost" id="keys" title="Keyboard shortcuts (?)">?</button>
+  </div>
+  <div class="status" id="status"></div>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+<button class="pill" id="pill">New coverage. Show it</button>
+
+<script>
+let CFG = { regions: {}, colors: {} };
+// colour for a paper: CSS variable if defined (adapts to dark mode), else the configured colour
+const color = s => getComputedStyle(document.documentElement).getPropertyValue("--" + s.toLowerCase()).trim() || CFG.colors[s] || "#888";
+const regionSources = () => st.region === "all" ? Object.values(CFG.regions).flat() : (CFG.regions[st.region] || []);
+const st = {
+  view: "top", region: "world", lang: "", q: "", sources: new Set(),
+  hideRead: localStorage.getItem("hideRead") === "1",
+  version: null, follows: [], followId: null, focus: -1,
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const post = (u, b) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+
+function ago(ts) {
+  const m = Math.round((Date.now() / 1000 - ts) / 60);
+  if (m < 60) return `${Math.max(m, 1)}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 36) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
+
+function loadSrcPrefs() {
+  const saved = JSON.parse(localStorage.getItem("sources:" + st.region) || "null");
+  const known = JSON.parse(localStorage.getItem("known:" + st.region) || "null") || saved || [];
+  const added = regionSources().filter(s => !known.includes(s));  // papers added to feeds.json since
+  localStorage.setItem("known:" + st.region, JSON.stringify(regionSources()));
+  st.sources = new Set([...(saved || regionSources()), ...added].filter(s => regionSources().includes(s)));
+  if (!st.sources.size) st.sources = new Set(regionSources());
+}
+function renderSrcToggles() {
+  // Following, Saved and Reader span every tab's sources; too many to toggle, so they show everything
+  if (st.region === "all") { st.sources = new Set(regionSources()); $("#srcs").innerHTML = ""; return; }
+  $("#srcs").innerHTML = regionSources().map(s =>
+    `<button data-s="${s}" class="${st.sources.has(s) ? "on" : ""}" style="color:${color(s)}">${s}</button>`).join("");
+}
+
+function artHTML(a) {
+  const meta = [a.section, a.author, ago(a.published)].filter(Boolean).map(esc).join(" · ");
+  return `<div class="art ${a.read ? "read" : ""}" data-id="${a.id}">
+    <h3><a href="${esc(a.url)}" target="_blank" rel="noopener" data-read="${a.id}"
+      ${a.original_title ? `title="${esc(a.original_title)}"` : ""}>${esc(a.title)}</a></h3>
+    ${a.summary ? `<p class="dek">${esc(a.summary)}</p>` : ""}
+    <div class="meta">${meta}${a.original_title ? (a.translated ? `<span class="xl" title="${esc(a.original_title)}">translated</span>` : `<span class="xl">not yet translated</span>`) : ""}<button class="star ${a.saved ? "on" : ""}" data-save="${a.id}" title="Save">${a.saved ? "★" : "☆"}</button>${queueBtn(a)}</div>
+  </div>`;
+}
+
+function storyHTML(s) {
+  const allRead = s.articles.every(a => a.read);
+  const ids = s.articles.map(a => a.id).join(",");
+  if (s.sources.length === 1) {
+    const a = s.articles[0], c = color(a.source);
+    const more = s.articles.length > 1 ? s.articles.slice(1).map(artHTML).join("") : "";
+    const sum = s.summary && s.articles.length > 1 ? `<div class="s-sum"><b>Summary</b>${esc(s.summary)}</div>` : "";
+    return `<div class="story single ${allRead ? "allread" : ""}" style="--c:${c}" data-nav>
+      <div class="badge">${a.source}</div><div>${s.breaking ? '<span class="breaking">Breaking</span>' : ""}${artHTML(a)}${more}${sum}</div></div>`;
+  }
+  const kicker = s.label ? `<span class="kicker">${esc(s.label)}</span>`
+                         : `<span class="kicker terms">${esc(s.terms.slice(0, 4).join(" · "))}</span>`;
+  const dots = regionSources().map(k =>
+    `<span class="dot" title="${k}" style="${s.sources.includes(k) ? `background:${color(k)}` : ""}"></span>`).join("");
+  const cols = s.sources.map(src => {
+    const arts = s.articles.filter(a => a.source === src);
+    return `<div class="col" style="--c:${color(src)}">
+      <div class="badge">${src}</div>
+      ${s.angles[src] ? `<div class="angle">${esc(s.angles[src])}</div>` : ""}
+      ${arts.map(artHTML).join("")}</div>`;
+  }).join("");
+  return `<div class="story ${allRead ? "allread" : ""}" data-nav>
+    <div class="s-head">${s.breaking ? '<span class="breaking">Breaking</span>' : ""}${kicker}
+      <span class="coverage"><span class="dots">${dots}</span>${s.sources.length} papers · ${s.articles.length} articles · ${ago(s.latest)}</span>
+      ${s.follows.map(f => `<span class="followtag">following: ${esc(f)}</span>`).join("")}
+      <span class="s-actions">
+        <button class="ghost" data-follow="${esc(JSON.stringify({ name: s.label || s.terms.slice(0, 3).join(" "), terms: s.terms }))}">Follow</button>
+        <button class="ghost" data-queueall="${s.articles.filter(a => !a.read).map(a => a.id).join(",") || ids}"
+          title="Add this story's articles to your Reader">Add to Reader</button>
+        <button class="ghost" data-markread="${ids}" data-state="${allRead ? 0 : 1}">${allRead ? "Mark unread" : "Mark read"}</button>
+      </span></div>
+    <div class="s-body"><div class="cols" style="--n:${s.sources.length}">${cols}</div>
+      <aside class="summary">${summaryHTML(s)}</aside></div></div>`;
+}
+
+const recentUpdate = s => s.update && s.update_at && Date.now() / 1000 - s.update_at < 48 * 3600;
+
+function summaryHTML(s) {
+  let h = recentUpdate(s) ? `<div class="update"><h4>New · ${ago(s.update_at)}</h4><p>${esc(s.update)}</p></div>` : "";
+  h += `<h4>Summary${s.refreshing ? ` <span class="upd" title="New coverage arrived. The model is rewriting this">· updating</span>` : ""}</h4>`;
+  h += s.summary ? `<p>${esc(s.summary)}</p>` : `<p class="pending">Summary pending. The local model writes one on the next pass.</p>`;
+  if (s.conflicts?.length) h += `<h4>Where the papers differ</h4><ul class="conflicts">${s.conflicts.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  return h;
+}
+
+// one link per paper, to that paper's newest article in the story
+function linksHTML(arts, extra = "") {
+  const first = {};
+  arts.forEach(a => { first[a.source] ??= a; });
+  return `<div class="links">${Object.values(first).map(a =>
+    `<a href="${esc(a.url)}" target="_blank" rel="noopener" data-read="${a.id}" class="${a.read ? "read" : ""}" style="--c:${color(a.source)}" title="${esc(a.title)}">${esc(a.source)}</a>`).join("")}${extra}</div>`;
+}
+
+// ---------------------------------------------------------------- Briefing
+async function loadBriefing() {
+  const r = await (await fetch("/api/briefing")).json();
+  const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  $("#main").innerHTML = `<div class="briefing">
+    <div class="b-head"><h1>Briefing</h1><span>${esc(today)} · the biggest stories, most important first</span></div>
+    ${r.sections.map(sec => `<h2>${esc(sec.title)}</h2>${sec.stories.map((s, i) => {
+      const lead = s.articles[0];
+      return `<div class="b-item" data-nav><div class="b-num">${i + 1}</div><div>
+        <h3>${s.breaking ? '<span class="breaking">Breaking</span> ' : ""}${esc(s.label || lead.title)}</h3>
+        ${recentUpdate(s) ? `<p class="b-new"><b>New</b>${esc(s.update)}</p>` : ""}
+        <p>${esc(s.summary || lead.summary || "")}</p>
+        ${linksHTML(s.articles, `<span>· ${s.articles.length} article${s.articles.length > 1 ? "s" : ""} · ${ago(s.latest)}</span>`)}
+      </div></div>`;
+    }).join("") || `<div class="empty">No stories yet.</div>`}`).join("")}
+  </div>`;
+}
+
+// ---------------------------------------------------------------- Timeline for a followed topic
+async function loadTimeline() {
+  const res = await fetch("/api/timeline?id=" + st.followId);
+  if (!res.ok) { st.view = "following"; return load(); }
+  const r = await res.json();
+  const day = ts => new Date(ts * 1000).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  const time = ts => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  let html = "", last = "";
+  for (const e of r.entries) {
+    const d = day(e.latest);
+    if (d !== last) { html += `<h2 class="t-day">${esc(d)}</h2>`; last = d; }
+    const lead = e.articles[0];
+    html += `<div class="t-entry" data-nav><div class="t-time">${time(e.latest)}</div><div>
+      <h3>${esc(e.label || lead.title)}</h3>
+      ${e.summary || lead.summary ? `<p>${esc(e.summary || lead.summary)}</p>` : ""}
+      ${linksHTML(e.articles)}</div></div>`;
+  }
+  $("#main").innerHTML = `<div class="timeline">
+    <div class="t-head"><button class="ghost" data-back="1">← Following</button><h1>${esc(r.follow.name)}</h1>
+      <span>${r.entries.length} stories over the last two weeks · keywords: ${esc(r.follow.terms.join(", "))}</span></div>
+    ${html || `<div class="empty">Nothing on this topic in the last two weeks.</div>`}</div>`;
+}
+
+function followsHTML() {
+  return `<div class="follows">
+    ${st.follows.map(f => `<span class="fchip" title="${esc(f.terms.join(", "))}">${esc(f.name)}<button class="tl" data-timeline="${f.id}" title="Everything on this topic, day by day">Timeline</button><button data-unfollow="${f.id}">✕</button></span>`).join("")}
+    <input class="search" id="newFollow" placeholder="Follow keywords, e.g. tariffs china">
+  </div>`;
+}
+
+// ---------------------------------------------------------------- Reader (swipeable cards)
+const rd = { items: [], i: 0, lastDone: null };
+const queueBtn = a => `<button class="qbtn ${a.queued ? "on" : ""}" data-queue="${a.id}"
+  title="${a.queued ? "In your Reader. Click to remove" : "Add to your Reader"}">${a.queued ? "✓ Reader" : "＋ Reader"}</button>`;
+
+async function refreshCount() {
+  try {
+    const r = await (await fetch("/api/queue")).json();
+    $("#rcount").textContent = r.items.length || "";
+    return r.items;
+  } catch { return null; }
+}
+
+async function loadReader() {
+  const items = await refreshCount();
+  if (!items) return;
+  const keepId = rd.items[rd.i]?.id || localStorage.getItem("readerAt");
+  rd.items = items;
+  const at = rd.items.findIndex(a => a.id === keepId);
+  rd.i = at >= 0 ? at : Math.min(rd.i, Math.max(rd.items.length - 1, 0));
+  renderReader();
+}
+
+function cardHTML(a) {
+  const meta = [a.section, ago(a.published)].filter(Boolean).map(esc).join(" · ");
+  return `<div class="r-slot"><article class="r-card" style="--c:${color(a.source)}">
+    <div class="r-body">
+      ${a.image ? `<img class="r-img" src="${esc(a.image)}" alt="" draggable="false" onerror="this.remove()">` : ""}
+      <div class="r-src"><span class="badge" style="--c:${color(a.source)}">${esc(a.source)}</span>${meta ? `<span>${meta}</span>` : ""}${a.read ? `<span class="xl">read</span>` : ""}</div>
+      <h2>${esc(a.title)}</h2>
+      ${a.title_en ? `<p class="r-en">${esc(a.title_en)}</p>` : ""}
+      ${a.summary ? `<p class="r-sum">${esc(a.summary_en && a.title_en ? a.summary_en : a.summary)}</p>` : ""}
+      ${a.author ? `<div class="r-by">${esc(a.author)}</div>` : ""}
+    </div>
+    <div class="r-actions">
+      <a class="r-open" href="${esc(a.url)}" target="_blank" rel="noopener" data-rread="${a.id}">Read article →</a>
+      <button class="ghost" data-rdone="${a.id}" title="Mark read and take it out of the Reader (D)">✓ Done</button>
+      <span class="grow"></span>
+      <button class="star ${a.saved ? "on" : ""}" data-save="${a.id}" title="Save">${a.saved ? "★" : "☆"}</button>
+      <button class="ghost" data-rremove="${a.id}" title="Take it out of the Reader without marking it read">Remove</button>
+    </div></article></div>`;
+}
+
+function renderReader() {
+  if (!rd.items.length) {
+    $("#main").innerHTML = `<div class="empty">Your Reader is empty.<br>Use <b>＋ Reader</b> on any article, or <b>Add to Reader</b> on a story, and swipe through them here.</div>`;
+    return;
+  }
+  $("#main").innerHTML = `<div class="reader">
+    <div class="r-top"><span id="rpos"></span><div class="r-dots" id="rdots">${rd.items.map((_, k) => `<i data-rgo="${k}"></i>`).join("")}</div></div>
+    <div class="r-stage">
+      <button class="r-nav prev" id="rprev" title="Previous (←)">‹</button>
+      <div class="r-viewport" id="rview"><div class="r-track" id="rtrack">${rd.items.map(cardHTML).join("")}</div></div>
+      <button class="r-nav next" id="rnext" title="Next (→)">›</button>
+    </div>
+    <div class="r-hint">Swipe with two fingers or drag the card · ← → to move · Enter opens the article · D marks it done</div>
+  </div>`;
+  goTo(rd.i, false);
+}
+
+function goTo(k, animate = true) {
+  if (!rd.items.length) return;
+  rd.i = Math.max(0, Math.min(k, rd.items.length - 1));
+  const track = $("#rtrack");
+  if (!track) return;
+  track.classList.toggle("dragging", !animate);
+  track.style.transform = `translateX(${-rd.i * 100}%)`;
+  if (!animate) requestAnimationFrame(() => track.classList.remove("dragging"));
+  $("#rpos").textContent = `${rd.i + 1} of ${rd.items.length}`;
+  document.querySelectorAll("#rdots i").forEach((d, n) => d.classList.toggle("on", n === rd.i));
+  $("#rprev").disabled = rd.i === 0;
+  $("#rnext").disabled = rd.i === rd.items.length - 1;
+  localStorage.setItem("readerAt", rd.items[rd.i].id);
+}
+
+async function setQueued(ids, on) {
+  await post("/api/queue", { ids, queued: on });
+  refreshCount();
+}
+
+async function takeOut(id, markRead) {
+  const k = rd.items.findIndex(a => a.id === id);
+  if (k < 0) return;
+  const [item] = rd.items.splice(k, 1);
+  await setQueued([id], false);
+  if (markRead) await post("/api/read", { ids: [id], read: true });
+  rd.lastDone = { item, k, markRead };
+  if (rd.i >= rd.items.length) rd.i = rd.items.length - 1;
+  renderReader();
+  toast(markRead ? "Done. Marked as read" : "Removed from Reader", async () => {
+    const d = rd.lastDone; if (!d) return;
+    rd.lastDone = null;
+    await setQueued([d.item.id], true);
+    if (d.markRead && !d.item.read) await post("/api/read", { ids: [d.item.id], read: false });
+    rd.items.splice(d.k, 0, d.item); rd.i = d.k; renderReader();
+  });
+}
+
+let toastTimer;
+function toast(text, undo) {
+  document.querySelector(".toast")?.remove();
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<span>${esc(text)}</span><button>Undo</button>`;
+  el.querySelector("button").onclick = () => { el.remove(); undo(); };
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 8000);
+}
+
+// Two-finger trackpad swipe (horizontal wheel events): one card per gesture.
+let wheelAcc = 0, wheelLocked = false, wheelQuiet;
+document.addEventListener("wheel", e => {
+  if (st.view !== "reader" || !$("#rtrack") || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  clearTimeout(wheelQuiet);
+  wheelQuiet = setTimeout(() => { wheelAcc = 0; wheelLocked = false; }, 220);  // gesture (incl. momentum) ended
+  if (wheelLocked) return;
+  wheelAcc += e.deltaX;
+  if (Math.abs(wheelAcc) > 45) { wheelLocked = true; goTo(rd.i + (wheelAcc > 0 ? 1 : -1)); }
+}, { passive: false });
+
+// Drag with mouse / touch.
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  if (st.view !== "reader" || !e.target.closest("#rview") || e.target.closest("a, button, .r-body img") || e.button !== 0) return;
+  if (e.target.closest(".r-body") && window.getSelection()?.toString()) return;
+  drag = { x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, active: false, w: $("#rview").offsetWidth };
+});
+document.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.dx = e.clientX - drag.x;
+  if (!drag.active) {
+    if (Math.abs(drag.dx) < 8 || Math.abs(drag.dx) < Math.abs(e.clientY - drag.y)) return;
+    drag.active = true;
+    window.getSelection()?.removeAllRanges();
+    $("#rtrack").classList.add("dragging");
+  }
+  const edge = (rd.i === 0 && drag.dx > 0) || (rd.i === rd.items.length - 1 && drag.dx < 0) ? 0.35 : 1;  // rubber-band at the ends
+  $("#rtrack").style.transform = `translateX(calc(${-rd.i * 100}% + ${drag.dx * edge}px))`;
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.active) return;
+  $("#rtrack").classList.remove("dragging");
+  const fast = Math.abs(d.dx) / Math.max(Date.now() - d.t, 1) > 0.5;
+  if (Math.abs(d.dx) > d.w * 0.22 || (fast && Math.abs(d.dx) > 30)) goTo(rd.i + (d.dx < 0 ? 1 : -1));
+  else goTo(rd.i);
+});
+
+async function load() {
+  document.body.classList.toggle("reading", st.view === "reader");
+  document.body.classList.toggle("nofilters", ["briefing", "timeline"].includes(st.view));
+  st.focus = -1;
+  $("#pill").style.display = "none";
+  if (st.view === "reader") return loadReader();
+  if (st.view === "briefing") return loadBriefing();
+  if (st.view === "timeline") return loadTimeline();
+  const p = new URLSearchParams({ view: st.view, region: st.region, lang: st.lang, q: st.q, sources: [...st.sources].join(","), hide_read: st.hideRead ? "1" : "0" });
+  const r = await (await fetch("/api/stories?" + p)).json();
+  st.follows = r.follows;
+  const head = st.view === "following" ? followsHTML() : "";
+  const emptyMsg = {
+    top: "No stories yet. Try Refresh.",
+    following: st.follows.length ? "Nothing new on the stories you follow." : "Follow a story with its Follow button, or type keywords above.",
+    saved: "Nothing saved yet. Use ☆ on any article.", all: "No articles.",
+  }[st.view];
+  $("#main").innerHTML = head + (r.stories.length ? r.stories.map(storyHTML).join("") : `<div class="empty">${emptyMsg}</div>`);
+  $("#pill").style.display = "none";
+}
+
+async function pollStatus() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    const bits = [];
+    bits.push(s.fetching ? "Fetching feeds…" : s.last_fetch ? `Updated ${ago(s.last_fetch)}` : "Not fetched yet");
+    const total = Object.values(s.counts).reduce((a, b) => a + b, 0);
+    bits.push(`${total} articles from ${Object.keys(s.counts).length} sources`);
+    if (s.llm_enabled) bits.push(s.llm_busy ? `${s.llm_stage || "Working"} with ${s.model}…${s.llm_pending ? ` (${s.llm_pending} left)` : ""}` : `Story matching: ${s.model}`);
+    const errs = Object.keys(s.errors);
+    let html = bits.map(esc).map((b, n) => `<span${n === 1 ? ` title="${esc(Object.entries(s.counts).map(([k, v]) => `${k} ${v}`).join("\n"))}"` : ""}>${b}</span>`).join("");
+    if (errs.length) html += `<span class="warn" title="${esc(Object.entries(s.errors).map(e => e.join(": ")).join("\n"))}">${errs.length} feed(s) failed</span>`;
+    if (s.llm_error) html += `<span class="warn" title="${esc(s.llm_error)}">Ollama unavailable. Grouping uses text similarity only</span>`;
+    $("#status").innerHTML = html;
+    if (st.version === null) st.version = s.version;
+    else if (s.version !== st.version) {
+      st.version = s.version;
+      if (st.view === "reader") refreshCount();  // don't re-render cards mid-read
+      else if (!$("#main [data-nav]")) load(); else $("#pill").style.display = "block";
+    }
+  } catch { $("#status").innerHTML = `<span class="warn">Server not reachable</span>`; }
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const tab = t.closest("#tabs button");
+  if (tab) {
+    st.view = tab.dataset.v;
+    // Following, Reader and Saved span every paper; the news tabs are per region
+    st.region = tab.dataset.r || (["following", "saved", "reader"].includes(st.view) ? "all" : "world");
+    st.lang = tab.dataset.lang || "";
+    loadSrcPrefs(); renderSrcToggles();
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b === tab));
+    window.scrollTo(0, 0);
+    return load();
+  }
+  if (t.dataset.s) {
+    st.sources.has(t.dataset.s) ? st.sources.delete(t.dataset.s) : st.sources.add(t.dataset.s);
+    if (!st.sources.size) st.sources.add(t.dataset.s);
+    localStorage.setItem("sources:" + st.region, JSON.stringify([...st.sources]));
+    renderSrcToggles(); return load();
+  }
+  if (t.dataset.read) {
+    post("/api/read", { ids: [t.dataset.read], read: true });
+    t.closest(".art").classList.add("read");
+    return;
+  }
+  // ---- Reader
+  if (t.dataset.queue) {
+    const on = !t.classList.contains("on");
+    await setQueued([t.dataset.queue], on);
+    t.outerHTML = queueBtn({ id: t.dataset.queue, queued: on });
+    return;
+  }
+  if (t.dataset.queueall) {
+    const ids = t.dataset.queueall.split(",");
+    await setQueued(ids, true);
+    ids.forEach(id => { const b = document.querySelector(`[data-queue="${CSS.escape(id)}"]`); if (b) b.outerHTML = queueBtn({ id, queued: true }); });
+    t.textContent = "Added to Reader"; t.disabled = true;
+    return;
+  }
+  if (t.dataset.rread) { post("/api/read", { ids: [t.dataset.rread], read: true }); return; }  // link opens in the article pane
+  if (t.dataset.rdone) return takeOut(t.dataset.rdone, true);
+  if (t.dataset.rremove) return takeOut(t.dataset.rremove, false);
+  if (t.dataset.rgo) return goTo(+t.dataset.rgo);
+  if (t.id === "rprev") return goTo(rd.i - 1);
+  if (t.id === "rnext") return goTo(rd.i + 1);
+  if (t.dataset.save) {
+    const on = !t.classList.contains("on");
+    await post("/api/save", { id: t.dataset.save, saved: on });
+    t.classList.toggle("on", on); t.textContent = on ? "★" : "☆"; return;
+  }
+  if (t.dataset.markread) {
+    await post("/api/read", { ids: t.dataset.markread.split(","), read: t.dataset.state === "1" });
+    return load();
+  }
+  if (t.dataset.follow) {
+    await post("/api/follow", JSON.parse(t.dataset.follow));
+    t.textContent = "Following"; t.disabled = true; return;
+  }
+  if (t.dataset.unfollow) { await post("/api/unfollow", { id: +t.dataset.unfollow }); return load(); }
+  if (t.dataset.timeline) { st.view = "timeline"; st.followId = +t.dataset.timeline; window.scrollTo(0, 0); return load(); }
+  if (t.dataset.back) { st.view = "following"; return load(); }
+  if (t.id === "keys") return toggleHelp();
+  if (t.closest(".help") && !t.closest(".help > div")) return toggleHelp(false);
+  if (t.id === "refresh") { post("/api/refresh"); setTimeout(pollStatus, 500); return; }
+  if (t.id === "pill") { return load(); }
+});
+
+document.addEventListener("keydown", async e => {
+  if (st.view === "reader" && rd.items.length && !["INPUT", "TEXTAREA"].includes(e.target.tagName) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const cur = rd.items[rd.i];
+    if (e.key === "ArrowRight") { e.preventDefault(); return goTo(rd.i + 1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); return goTo(rd.i - 1); }
+    if (e.key === "Enter") { e.preventDefault(); return document.querySelector(`[data-rread="${CSS.escape(cur.id)}"]`)?.click(); }
+    if (e.key.toLowerCase() === "d") return takeOut(cur.id, true);
+  }
+  if (!["INPUT", "TEXTAREA", "BUTTON", "A"].includes(e.target.tagName) && !e.metaKey && !e.ctrlKey && !e.altKey && shortcut(e)) {
+    e.preventDefault(); return;
+  }
+  if (e.target.id === "q" && e.key === "Escape") { e.target.blur(); return; }
+  if (e.target.id === "newFollow" && e.key === "Enter" && e.target.value.trim()) {
+    const r = await post("/api/follow", { name: e.target.value.trim() });
+    if (r.ok) load();
+  }
+});
+
+// ---------------------------------------------------------------- keyboard shortcuts
+const KEYS = [[["j", "k"], "Next / previous story"], [["o", "Enter"], "Open the story's first unread article"],
+  [["m"], "Mark story read / unread"], [["s"], "Save the story's lead article"], [["a"], "Add story to Reader"],
+  [["f"], "Follow story"], [["/"], "Search"], [["1", "9"], "Switch tabs (1 = Briefing)"], [["r"], "Refresh feeds"],
+  [["?"], "Show this help"]];
+
+function toggleHelp(show) {
+  const open = $(".help");
+  if (open && show !== true) return open.remove();
+  if (open || show === false) return;
+  const el = document.createElement("div");
+  el.className = "help";
+  el.innerHTML = `<div><h3>Keyboard shortcuts</h3><table>${KEYS.map(([k, d]) =>
+    `<tr><td>${k.map(x => `<kbd>${esc(x)}</kbd>`).join(k[0] === "1" ? " – " : " / ")}</td><td>${esc(d)}</td></tr>`).join("")}</table>
+    <p style="color:var(--muted);font-size:12px;margin:12px 0 0">In the Reader: ← → move, Enter opens, D marks done. Esc closes an open article.</p></div>`;
+  document.body.appendChild(el);
+}
+
+function setFocus(i) {
+  const items = [...document.querySelectorAll("#main [data-nav]")];
+  if (!items.length) return;
+  st.focus = Math.max(0, Math.min(i, items.length - 1));
+  items.forEach((el, n) => el.classList.toggle("focus", n === st.focus));
+  const el = items[st.focus], top = el.getBoundingClientRect().top, hdr = $("header").offsetHeight;
+  if (top < hdr + 8 || el.getBoundingClientRect().bottom > innerHeight) window.scrollBy({ top: top - hdr - 12, behavior: "smooth" });
+}
+
+function shortcut(e) {
+  const k = e.key;
+  if (k === "?" || (k === "/" && e.shiftKey)) { toggleHelp(); return true; }
+  if (k === "Escape" && $(".help")) { toggleHelp(false); return true; }
+  if (/^[1-9]$/.test(k)) { document.querySelectorAll("#tabs button")[+k - 1]?.click(); return !!document.querySelectorAll("#tabs button")[+k - 1]; }
+  if (k === "/") { if (st.view === "briefing" || st.view === "timeline" || st.view === "reader") return false; $("#q").focus(); return true; }
+  if (k === "r") { $("#refresh").click(); return true; }
+  if (st.view === "reader") return false;  // the Reader has its own keys
+  if (k === "j") { setFocus(st.focus + 1); return true; }
+  if (k === "k") { setFocus(st.focus - 1); return true; }
+  const story = document.querySelectorAll("#main [data-nav]")[st.focus];
+  if (!story) return false;
+  if (k === "o" || k === "Enter") {
+    const links = [...story.querySelectorAll("a[data-read]")];
+    (links.find(a => !a.closest(".read") && !a.classList.contains("read")) || links[0])?.click();
+    return true;
+  }
+  if (k === "m") {
+    const ids = [...new Set([...story.querySelectorAll("[data-read]")].map(a => a.dataset.read))];
+    const read = !story.classList.contains("allread");
+    post("/api/read", { ids, read });
+    story.classList.toggle("allread", read);
+    story.querySelectorAll(".art").forEach(a => a.classList.toggle("read", read));
+    story.querySelectorAll(".links a").forEach(a => a.classList.toggle("read", read));
+    const b = story.querySelector("[data-markread]");
+    if (b) { b.dataset.state = read ? 0 : 1; b.textContent = read ? "Mark unread" : "Mark read"; }
+    return true;
+  }
+  if (k === "s") { story.querySelector(".star")?.click(); return true; }
+  if (k === "a") { (story.querySelector("[data-queueall]") || story.querySelector(".qbtn:not(.on)"))?.click(); return true; }
+  if (k === "f") { story.querySelector("[data-follow]:not([disabled])")?.click(); return true; }
+  return false;
+}
+
+let qTimer;
+$("#q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { st.q = e.target.value; load(); }, 250); });
+$("#hideRead").checked = st.hideRead;
+$("#hideRead").addEventListener("change", e => { st.hideRead = e.target.checked; localStorage.setItem("hideRead", st.hideRead ? "1" : "0"); load(); });
+
+fetch("/api/config").then(r => r.json()).then(c => { CFG = c; loadSrcPrefs(); renderSrcToggles(); load(); });
+pollStatus();
+refreshCount();
+setInterval(pollStatus, 8000);
+</script>
+</body>
+</html>

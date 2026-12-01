@@ -1,0 +1,156 @@
+{
+  "refresh_minutes": 15,
+  "window_hours": 72,
+  "keep_days": 14,
+  "ollama": {
+    "enabled": true,
+    "url": "http://localhost:11434",
+    "model": "gemma4:12b",
+    "max_pair_checks_per_refresh": 80
+  },
+  "sources": {
+    "WSJ": {
+      "World": "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
+      "US": "https://feeds.content.dowjones.io/public/rss/RSSUSnews",
+      "Politics": "https://feeds.content.dowjones.io/public/rss/socialpoliticsfeed",
+      "Economy": "https://feeds.content.dowjones.io/public/rss/socialeconomyfeed",
+      "Business": "https://feeds.content.dowjones.io/public/rss/WSJcomUSBusiness",
+      "Markets": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+      "Tech": "https://feeds.content.dowjones.io/public/rss/RSSWSJD",
+      "Opinion": "https://feeds.content.dowjones.io/public/rss/RSSOpinion"
+    },
+    "FT": {
+      "Home": "https://www.ft.com/rss/home",
+      "World": "https://www.ft.com/world?format=rss",
+      "US": "https://www.ft.com/us?format=rss",
+      "Companies": "https://www.ft.com/companies?format=rss",
+      "Markets": "https://www.ft.com/markets?format=rss",
+      "Tech": "https://www.ft.com/technology?format=rss",
+      "Opinion": "https://www.ft.com/opinion?format=rss"
+    },
+    "NYT": {
+      "Home": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "World": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+      "US": "https://rss.nytimes.com/services/xml/rss/nyt/US.xml",
+      "Politics": "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml",
+      "Economy": "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml",
+      "Business": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+      "Tech": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml"
+    },
+    "Guardian": {
+      "Home": "https://www.theguardian.com/international/rss",
+      "World": "https://www.theguardian.com/world/rss",
+      "US": "https://www.theguardian.com/us-news/rss",
+      "Business": "https://www.theguardian.com/business/rss",
+      "Tech": "https://www.theguardian.com/uk/technology/rss"
+    },
+    "BBC": {
+      "Home": "https://feeds.bbci.co.uk/news/rss.xml",
+      "World": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "Business": "https://feeds.bbci.co.uk/news/business/rss.xml",
+      "Tech": "https://feeds.bbci.co.uk/news/technology/rss.xml"
+    },
+    "SVT": {
+      "Nyheter": "https://www.svt.se/nyheter/rss.xml"
+    },
+    "Ekot": {
+      "Nyheter": "https://api.sr.se/api/rss/program/83"
+    },
+    "DN": {
+      "Nyheter": "https://www.dn.se/rss/"
+    },
+    "SvD": {
+      "Nyheter": "https://www.svd.se/feed/articles.rss"
+    },
+    "DI": {
+      "Nyheter": "https://www.di.se/rss"
+    },
+    "SemiAnalysis": {
+      "Newsletter": "https://newsletter.semianalysis.com/feed"
+    },
+    "Import AI": {
+      "Newsletter": "https://jack-clark.net/feed/"
+    },
+    "Interconnects": {
+      "Newsletter": "https://www.interconnects.ai/feed"
+    },
+    "One Useful Thing": {
+      "Newsletter": "https://www.oneusefulthing.org/feed"
+    },
+    "Willison": {
+      "Blog": "https://simonwillison.net/atom/everything/"
+    },
+    "MIT TR": {
+      "AI": "https://www.technologyreview.com/topic/artificial-intelligence/feed"
+    },
+    "Verge": {
+      "AI": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+    },
+    "TechCrunch": {
+      "AI": "https://techcrunch.com/category/artificial-intelligence/feed/"
+    },
+    "Ars": {
+      "AI": "https://arstechnica.com/ai/feed/"
+    },
+    "Decoder": {
+      "AI": "https://the-decoder.com/feed/"
+    }
+  },
+  "regions": {
+    "world": [
+      "WSJ",
+      "FT",
+      "NYT",
+      "Guardian",
+      "BBC"
+    ],
+    "sweden": [
+      "SVT",
+      "Ekot",
+      "DN",
+      "SvD",
+      "DI"
+    ],
+    "ai": [
+      "SemiAnalysis",
+      "Import AI",
+      "Interconnects",
+      "One Useful Thing",
+      "Willison",
+      "MIT TR",
+      "Verge",
+      "TechCrunch",
+      "Ars",
+      "Decoder"
+    ]
+  },
+  "colors": {
+    "WSJ": "#2b2b2b",
+    "FT": "#c0567a",
+    "NYT": "#3a5a8c",
+    "SVT": "#1f7a4d",
+    "Ekot": "#7a4fa0",
+    "DN": "#b8860b",
+    "SvD": "#2a6f97",
+    "DI": "#c2410c",
+    "Guardian": "#0b6e78",
+    "BBC": "#a3241b",
+    "SemiAnalysis": "#1d4ed8",
+    "Import AI": "#7c3aed",
+    "Interconnects": "#0f766e",
+    "One Useful Thing": "#b45309",
+    "Willison": "#4d7c0f",
+    "MIT TR": "#be123c",
+    "Verge": "#c026d3",
+    "TechCrunch": "#15803d",
+    "Ars": "#ea580c",
+    "Decoder": "#475569"
+  },
+  "notifications": {
+    "breaking": true,
+    "follows": true
+  },
+  "region_window_hours": {
+    "ai": 168
+  }
+}

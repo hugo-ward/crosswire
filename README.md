@@ -1,0 +1,131 @@
+# Crosswire
+
+**A local news reader that puts every paper's coverage of a story side by side, and uses a local LLM to summarize it, compare the angles, and flag where the papers disagree.**
+
+Crosswire pulls the public RSS feeds of 20 outlets (international papers, Swedish media and AI newsletters), groups articles about the same event across outlets, and ranks stories by how important they are rather than by which paper ran them. All AI work runs on your own Mac through [Ollama](https://ollama.com). No cloud API, no account, no tracking.
+
+![Crosswire demo: Top stories, Briefing, AI news, a topic timeline and keyboard shortcuts](docs/demo.gif)
+
+![Top stories: one story, five papers, with per-paper angles and a summary column](docs/top-stories.jpg)
+
+![Briefing: the day's biggest stories on one page](docs/briefing.jpg)
+
+---
+
+## Features
+
+### See one story through every paper
+- **Same-story grouping.** Articles from different outlets about the same event are grouped into one story card, with a column per paper.
+- **Per-paper angles.** Under each paper's name, one line on what its coverage emphasizes compared with the others.
+- **Summary column.** A detailed, neutral summary (5–7 sentences) that combines what every outlet reports, including details only one paper has.
+- **Where the papers differ.** Real factual disagreements between outlets, such as different figures, dates or accounts of what happened, are listed under the summary. Differences in emphasis don't count, and most stories have none.
+- **What's new.** When a developing story picks up new articles, a short note says what the new coverage adds ("New · 28m ago"), so you don't have to reread the whole thing.
+- **Story memory.** When new coverage arrives, a story keeps its label and summary on screen (marked *updating*) while the model rewrites them in the background, instead of going blank.
+
+### Ranking and tabs
+- **Importance ranking.** The local model rates every article 1–5 as a front-page editor would, without seeing which outlet wrote it. Homepage placement, freshness and how many papers cover the story adjust the score. Major fresh stories are marked **Breaking**.
+- **Briefing.** The 10 biggest world stories, the top 5 AI stories and the top 5 Swedish stories on one page, each with its summary and a link to every paper's version.
+- **Top stories / Latest.** International news ranked by importance, or newest first.
+- **AI.** News and analysis from SemiAnalysis, Import AI, Interconnects, One Useful Thing, Simon Willison, MIT Technology Review, The Verge, TechCrunch, Ars Technica and The Decoder. It uses its own editor perspective for ranking, and in-depth newsletter analysis counts as news. It looks back 7 days instead of 3, since newsletters publish weekly.
+- **Sverige / Sweden (EN).** Swedish news from SVT, Ekot, DN, SvD and DI, in Swedish or machine-translated into idiomatic English.
+- **Following + timelines.** Follow any story or keywords. New stories on that topic are picked up automatically, and **Timeline** shows two weeks of coverage on the topic day by day.
+- **Reader.** Pick articles with **+ Reader** and go through them as swipeable cards (trackpad swipe, drag, or arrow keys).
+- **Saved.** Star articles to keep them past the 14-day cleanup.
+- **Search, source toggles, hide read.** Filter any view by keyword or by outlet.
+
+### Mac app
+- **Native window** (Swift + WebKit) that starts the server for you.
+- **Reading pane.** Articles open beside the story list on the paper's own site. Sign in once inside the pane and your subscriptions work, with logins kept between launches.
+- **Notifications** for new breaking stories and for new coverage of topics you follow. Clicking one opens the article.
+- **Restart Server** (⌥⌘R). The server also restarts itself whenever `server.py` or `feeds.json` changes, after checking that the new code compiles.
+
+### Keyboard shortcuts
+| Key | Action |
+|---|---|
+| `j` / `k` | Next / previous story |
+| `o` or `Enter` | Open the story's first unread article |
+| `m` | Mark story read / unread |
+| `s` | Save the lead article |
+| `a` | Add story to Reader |
+| `f` | Follow story |
+| `/` | Search |
+| `1`–`9` | Switch tabs (1 = Briefing) |
+| `r` | Refresh feeds |
+| `?` | Show shortcuts |
+
+In the Reader: `←` `→` move between cards, `Enter` opens the article, `D` marks it done.
+
+---
+
+## How it works
+
+```
+RSS feeds ──► SQLite (news.db) ──► TF-IDF similarity ──► borderline pairs ──► local LLM: "same story?"
+                                                                    │
+                     story groups ◄──────────────────────────────────┘
+                          │
+                          ├─► local LLM: importance 1–5 (outlet hidden), translation
+                          ├─► local LLM: label, summary, per-paper angles, disagreements, what's new
+                          └─► ranking ─► web UI (static/index.html) ─► Mac app (mac/main.swift)
+```
+
+1. **Fetch.** Every 15 minutes, all feeds are fetched in parallel. Only the headline, the feed's own short summary, byline and link are stored. Nothing is scraped from behind a paywall.
+2. **Group.** Headlines and summaries are turned into TF-IDF vectors. Pairs above `LINK_T` are linked directly. Borderline pairs from *different* outlets go to the local model, which answers "same underlying event?", and the answers are cached. Union-find with an average-link guard builds the groups, so one bridging article can't chain two stories together.
+3. **Enrich.** The local model rates importance, translates Swedish items, and writes each story's label, summary, angles and disagreements. Stories are remembered by their set of articles, so a story that grows keeps its text and gets a "what's new" note rather than starting over.
+4. **Serve.** A small `http.server` API feeds a single-page UI written in vanilla JavaScript.
+
+**Stack:** Python 3.9 standard library only (no pip installs), SQLite, vanilla HTML/CSS/JS, Swift (Cocoa + WebKit), Ollama with `gemma4:12b`.
+
+---
+
+## Running it
+
+```bash
+# 1. Local model (optional, but summaries, angles, ranking and translation need it)
+ollama pull gemma4:12b
+
+# 2. Server
+python3 server.py          # then open http://127.0.0.1:8765
+
+# 3. Mac app (optional): builds ~/Applications/Crosswire.app
+./mac/build.sh
+```
+
+Without Ollama, Crosswire still fetches and groups stories by text similarity. The status line says the model is unavailable.
+
+### Configuration (`feeds.json`)
+| Key | What it does |
+|---|---|
+| `sources` | Outlet → section → RSS/Atom URL. A section named `Home` is treated as the homepage, and its order counts toward ranking. |
+| `regions` | Which outlets appear in which tab (`world`, `sweden`, `ai`). |
+| `colors` | Each outlet's accent colour. |
+| `refresh_minutes`, `window_hours`, `keep_days` | Fetch interval, how far back the news tabs look, and how long articles are kept. |
+| `region_window_hours` | A longer look-back for specific tabs (AI uses 168 h). |
+| `ollama` | Model name, URL, and a cap on LLM pair checks per refresh. |
+| `notifications` | Turn breaking-story and followed-topic alerts on or off. |
+
+Grouping thresholds (`LINK_T`, `BORDER_T`, `MAX_GAP_H`, `MAX_CLUSTER`) are at the top of `server.py`.
+
+### API
+| Endpoint | Returns |
+|---|---|
+| `GET /api/stories?view=&region=&lang=&q=&sources=&hide_read=` | Ranked story groups with labels, summaries, angles, disagreements, updates |
+| `GET /api/briefing` | Top stories per section |
+| `GET /api/timeline?id=` | Two weeks of stories on a followed topic |
+| `GET /api/notifications?after=` | Queued alerts (polled by the Mac app) |
+| `GET /api/status` | Fetch and model progress, article counts |
+| `POST /api/refresh`, `/api/read`, `/api/save`, `/api/queue`, `/api/follow`, `/api/unfollow`, `/api/restart` | Actions |
+
+---
+
+## Files
+```
+server.py          fetching, grouping, LLM passes, ranking, API, auto-restart
+static/index.html  the whole web UI (vanilla JS, light and dark mode)
+feeds.json         sources, tabs and settings
+mac/main.swift     native app: window, reading pane, notifications
+mac/build.sh       builds and ad-hoc signs Crosswire.app
+```
+
+## A note on content
+Crosswire shows only what publishers put in their public RSS feeds (headlines and short summaries) and links to the original articles. Reading full articles uses your own subscriptions on the publishers' sites. Your database of fetched articles (`news.db`) stays on your machine and isn't part of this repository.
