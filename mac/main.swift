@@ -131,9 +131,11 @@ final class ReaderController: NSViewController, WKNavigationDelegate, WKUIDelega
         titleLabel.textColor = .secondaryLabelColor
         titleLabel.font = .systemFont(ofSize: 12)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.init(1), for: .horizontal)  // the title takes the spare width, buttons stay at the edges
 
         let bar = NSStackView(views: [backButton, forwardButton, titleLabel, readerButton, browser, close])
         bar.orientation = .horizontal
+        bar.distribution = .fill
         bar.spacing = 8
         bar.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
         bar.setHuggingPriority(.defaultLow, for: .horizontal)
@@ -183,9 +185,9 @@ final class ReaderController: NSViewController, WKNavigationDelegate, WKUIDelega
             readerView.loadHTMLString("<html><head><style>\(readerCSS)</style></head><body><div class=wait>Loading…</div></body></html>",
                                       baseURL: nil)
             show(reader: true)
-            // heavy pages can take a long time to report "finished"; try anyway after a while
+            // heavy pages (ads, trackers) can take a long time to report "finished"; start trying after 4 s
             let t = token
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 guard let self = self, self.token == t, self.waitingForPage else { return }
                 self.extract(t, attempt: 1, early: true)
             }
@@ -214,7 +216,14 @@ final class ReaderController: NSViewController, WKNavigationDelegate, WKUIDelega
                 a = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
             }
             let status = a?["status"] as? String ?? "none"
-            if early && status != "ok" { self.waitingForPage = true; return }
+            if early && status != "ok" {
+                // not readable yet: keep trying every 2 s while the page is still loading, and once more when it finishes
+                self.waitingForPage = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    if t == self.token, self.waitingForPage, self.pageView.isLoading { self.extract(t, attempt: 1, early: true) }
+                }
+                return
+            }
             switch status {
             case "ok":
                 self.render(a!, t)

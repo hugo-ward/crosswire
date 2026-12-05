@@ -4,9 +4,13 @@
 
 Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and AI newsletters, groups articles about the same event across outlets, and ranks stories by how important they are rather than by which paper ran them. All AI work runs on your own Mac through [Ollama](https://ollama.com). No cloud API, no account, no tracking.
 
-![Crosswire demo: Top stories, Briefing, AI news, a topic timeline and keyboard shortcuts](docs/demo.gif)
+![Crosswire demo: Top stories, Briefing, the AI tab, an article in reader view and the original page, Following and keyboard shortcuts](docs/demo.gif)
 
-![Top stories: one story, five papers, with per-paper angles and a summary column](docs/top-stories.jpg)
+▶ [Watch the full-quality video (MP4)](docs/demo.mp4)
+
+![Reader view: the article set in Crosswire's own typography beside the story list](docs/reader-view.jpg)
+
+![Top stories: one story, three papers, with per-paper angles and a summary column](docs/top-stories.jpg)
 
 ![Briefing: the day's biggest stories on one page](docs/briefing.jpg)
 

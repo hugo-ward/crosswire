@@ -30,6 +30,19 @@
     doc.querySelectorAll("div,p,span,a,button").forEach(e => {
       if (e.children.length === 0 && boiler.test(e.textContent.trim())) e.remove();
     });
+    // Some sites (Ars Technica) split one article into blocks with ads between them, and Readability
+    // would keep only the biggest block. Join blocks that share a class and each hold real paragraphs
+    // into the first of them. (At most 6 blocks, so a list of comments is never merged.)
+    const realParas = e => [...e.querySelectorAll("p")].filter(p => p.textContent.trim().length > 80).length;
+    const groups = {};
+    doc.querySelectorAll("div[class], section[class]").forEach(e => {
+      if (typeof e.className === "string" && e.className.trim() && realParas(e) >= 2) (groups[e.tagName + "." + e.className.trim()] ||= []).push(e);
+    });
+    for (const all of Object.values(groups)) {
+      const blocks = all.filter(e => !all.some(o => o !== e && o.contains(e)));  // outermost only
+      if (blocks.length < 2 || blocks.length > 6) continue;
+      for (const b of blocks.slice(1)) { while (b.firstChild) blocks[0].appendChild(b.firstChild); b.remove(); }
+    }
     return new Readability(doc, { charThreshold: 300 }).parse();
   }
 
@@ -41,6 +54,41 @@
     marked.forEach(e => e.removeAttribute("data-cw-hidden"));
   }
   if (!a) return JSON.stringify({ status: "none" });
+
+  // Tidy the extract: the reader view shows its own title, byline and date, so drop the page's copies
+  // of them at the top, along with skip links and loose icons or logos.
+  const body = new DOMParser().parseFromString(a.content, "text/html").body;
+  const norm = s => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  body.querySelectorAll("a").forEach(e => { if (/^skip to\b/i.test(e.textContent.trim())) e.remove(); });
+  body.querySelectorAll("svg").forEach(e => { if (!e.closest("figure")) e.remove(); });
+  const title = norm(a.title), byline = norm(a.byline);
+  for (const el of [...body.querySelectorAll("p, h1, h2, h3, div, span, time")]) {
+    if (!el.isConnected) continue;
+    const t = norm(el.textContent);
+    if (t.length >= 160) { if (el.matches("p")) break; else continue; }  // a long paragraph: the article itself has started
+    if (el.querySelector("img, figure, picture, video")) continue;
+    const dupe = t === "" ? false
+      : t === title || t === "by " + byline || (byline && t.replace(/^by\s+/, "") === byline)
+        || (el.matches("time") || el.querySelector("time")) && t.length < 60
+        || /^by\s/.test(t) && t.length < 80;
+    if (dupe) el.remove();
+  }
+  // wrappers and list items left empty
+  const hasMedia = e => e.querySelector("img, picture, video, iframe, figure");
+  body.querySelectorAll("li").forEach(e => { if (!e.textContent.trim() && !hasMedia(e)) e.remove(); });
+  body.querySelectorAll("p, div, span, ul, ol").forEach(e => { if (!e.textContent.trim() && !hasMedia(e)) e.remove(); });
+  // Trailing boilerplate: walk back from the end, dropping short blocks like "6 Comments", "Follow topics
+  // and authors", newsletter sign-ups, "Further reading", copyright lines; stop at the first real paragraph.
+  const tail = /comments?$|^follow\b|follow (topics|us|this)|sign up|newsletter|further reading|related (articles|stories)|^more from|^share\b|copyright|all rights reserved|^videos?$|^advertisement$/i;
+  const blocks = [...body.querySelectorAll("p, li, ul, ol, h2, h3, h4, div")].filter(e => !e.querySelector("p, li, h2, h3, h4, div"));
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const e = blocks[i], t = e.textContent.replace(/\s+/g, " ").trim();
+    const listOfNames = e.matches("li") && t.length < 60;  // the author list under "Follow topics and authors"
+    if (t.length < 200 && (tail.test(t) || listOfNames || /^[0-9a-f]{24,}$/i.test(t))) { e.remove(); continue; }
+    if (t.length >= 200 || hasMedia(e)) break;
+  }
+  body.querySelectorAll("ul, ol").forEach(e => { if (!e.textContent.trim()) e.remove(); });
+  a.content = body.innerHTML;
 
   const text = a.textContent.replace(/\s+/g, " ").trim();
   const words = text ? text.split(" ").length : 0;
