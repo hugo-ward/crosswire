@@ -37,19 +37,6 @@
       "Business": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
       "Tech": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml"
     },
-    "Guardian": {
-      "Home": "https://www.theguardian.com/international/rss",
-      "World": "https://www.theguardian.com/world/rss",
-      "US": "https://www.theguardian.com/us-news/rss",
-      "Business": "https://www.theguardian.com/business/rss",
-      "Tech": "https://www.theguardian.com/uk/technology/rss"
-    },
-    "BBC": {
-      "Home": "https://feeds.bbci.co.uk/news/rss.xml",
-      "World": "https://feeds.bbci.co.uk/news/world/rss.xml",
-      "Business": "https://feeds.bbci.co.uk/news/business/rss.xml",
-      "Tech": "https://feeds.bbci.co.uk/news/technology/rss.xml"
-    },
     "SVT": {
       "Nyheter": "https://www.svt.se/nyheter/rss.xml"
     },
@@ -94,15 +81,38 @@
     },
     "Decoder": {
       "AI": "https://the-decoder.com/feed/"
+    },
+    "FT Life & Arts": {
+      "Life & Arts": "https://www.ft.com/life-arts?format=rss",
+      "Film": "https://www.ft.com/film?format=rss",
+      "Arts": "https://www.ft.com/arts?format=rss",
+      "Books": "https://www.ft.com/books?format=rss",
+      "Food & Drink": "https://www.ft.com/food-drink?format=rss",
+      "Travel": "https://www.ft.com/travel?format=rss",
+      "HTSI": "https://www.ft.com/htsi?format=rss"
+    },
+    "WSJ Off Duty": {
+      "Lifestyle": "https://feeds.content.dowjones.io/public/rss/RSSLifestyle",
+      "Arts": "https://feeds.content.dowjones.io/public/rss/RSSArtsCulture",
+      "Style": "https://feeds.content.dowjones.io/public/rss/RSSStyle",
+      "Real Estate": "https://feeds.content.dowjones.io/public/rss/latestnewsrealestate"
+    },
+    "NYT Arts": {
+      "Movies": "https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml",
+      "TV": "https://rss.nytimes.com/services/xml/rss/nyt/Television.xml",
+      "Arts": "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml",
+      "Music": "https://rss.nytimes.com/services/xml/rss/nyt/Music.xml",
+      "Books": "https://rss.nytimes.com/services/xml/rss/nyt/Books.xml",
+      "Food": "https://rss.nytimes.com/services/xml/rss/nyt/DiningandWine.xml",
+      "Travel": "https://rss.nytimes.com/services/xml/rss/nyt/Travel.xml",
+      "Style": "https://rss.nytimes.com/services/xml/rss/nyt/FashionandStyle.xml"
     }
   },
   "regions": {
     "world": [
       "WSJ",
       "FT",
-      "NYT",
-      "Guardian",
-      "BBC"
+      "NYT"
     ],
     "sweden": [
       "SVT",
@@ -122,6 +132,11 @@
       "TechCrunch",
       "Ars",
       "Decoder"
+    ],
+    "pursuits": [
+      "FT Life & Arts",
+      "WSJ Off Duty",
+      "NYT Arts"
     ]
   },
   "colors": {
@@ -133,8 +148,6 @@
     "DN": "#b8860b",
     "SvD": "#2a6f97",
     "DI": "#c2410c",
-    "Guardian": "#0b6e78",
-    "BBC": "#a3241b",
     "SemiAnalysis": "#1d4ed8",
     "Import AI": "#7c3aed",
     "Interconnects": "#0f766e",
@@ -144,13 +157,17 @@
     "Verge": "#c026d3",
     "TechCrunch": "#15803d",
     "Ars": "#ea580c",
-    "Decoder": "#475569"
+    "Decoder": "#475569",
+    "FT Life & Arts": "#c0567a",
+    "WSJ Off Duty": "#2b2b2b",
+    "NYT Arts": "#3a5a8c"
   },
   "notifications": {
     "breaking": true,
     "follows": true
   },
   "region_window_hours": {
-    "ai": 168
+    "ai": 168,
+    "pursuits": 168
   }
 }

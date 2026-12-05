@@ -299,7 +299,7 @@ def pair_key(a, b):
 def load_window(hours):
     rows = q("SELECT * FROM articles WHERE published >= ? OR saved=1 ORDER BY published DESC",
              (time.time() - hours * 3600,))
-    return [dict(r) for r in rows]
+    return [dict(r) for r in rows if r["source"] in CONFIG["sources"]]
 
 
 def cluster(arts):
@@ -401,12 +401,16 @@ def importance(a):
     """1-5. The local LLM's rating if we have it, else a rough guess."""
     if a.get("importance"):
         return a["importance"]
+    if REGION_OF.get(a["source"]) == "pursuits":
+        return 3
     if a["section"] == "Opinion" or SOFT.search(a["title"]):
         return 1.5
     return 3
 
 
 def is_breaking(g):
+    if REGION_OF.get(g["items"][0]["source"]) == "pursuits":
+        return False   # fun reads are never "breaking"
     age_h = (time.time() - g["items"][0]["published"]) / 3600
     return age_h < 3 and max(importance(a) for a in g["items"]) >= 4
 
@@ -474,7 +478,10 @@ EDITOR = {"world": "the front-page editor of a serious international newspaper",
           "ai": ("the editor of a respected newsletter on artificial intelligence and semiconductors, writing for "
                  "readers who follow the AI industry closely: new models and research, chips and datacenters, "
                  "company strategy, funding and policy"),
-          "sweden": "the front-page editor of a serious Swedish national newspaper, writing for readers in Sweden"}
+          "sweden": "the front-page editor of a serious Swedish national newspaper, writing for readers in Sweden",
+          "pursuits": ("the editor of a weekend culture and lifestyle section, like Bloomberg Pursuits or FT Weekend, "
+                       "choosing the most enjoyable reads: films, TV, books, music, art, food, travel, style, "
+                       "cars and homes")}
 
 
 def llm_pass():
@@ -485,7 +492,8 @@ def llm_pass():
     try:
         # 0) rate how important each new article is (outlet name withheld, so no source bias)
         unrated = [dict(r) for r in q("SELECT * FROM articles WHERE importance IS NULL AND published >= ? "
-                                      "ORDER BY published DESC", (time.time() - window_hours() * 3600,))]
+                                      "ORDER BY published DESC", (time.time() - window_hours() * 3600,))
+                   if r["source"] in CONFIG["sources"]]
         # batch within a region so each batch gets the right editorial perspective
         unrated.sort(key=lambda a: REGION_OF.get(a["source"], "world"))
         status["llm_stage"] = "Rating importance"
@@ -503,11 +511,14 @@ def llm_pass():
                       "4 = important hard news about a significant new development\n"
                       "3 = solid news of moderate interest\n"
                       "2 = minor or niche news (routine company or market items, small local stories)\n"
-                      + ("1 = not news: opinion, columns, features, lifestyle, explainers, roundups, newsletters, photo galleries\n\n"
-                         if region != "ai" else
-                         "1 = filler: product deals, how-to guides, gadget reviews, items only loosely about AI\n"
+                      + ("1 = filler: product deals, how-to guides, gadget reviews, items only loosely about AI\n"
                          "In-depth original analysis and research write-ups from respected newsletters count as news: "
-                         "rate them by how significant their subject is.\n\n")
+                         "rate them by how significant their subject is.\n\n" if region == "ai" else
+                         "1 = filler: listings, routine roundups, shopping lists, puzzles, recipes without a story\n"
+                         "This is a section of fun, absorbing reads, not hard news. Rate by how interesting and enjoyable "
+                         "each piece is: big film/TV/book releases, standout reviews, profiles, great travel and food "
+                         "writing, and anything people will be talking about rate high.\n\n" if region == "pursuits" else
+                         "1 = not news: opinion, columns, features, lifestyle, explainers, roundups, newsletters, photo galleries\n\n")
                       + "\n".join(f"{n + 1}. [{a['section']}] {a['title']} — {a['summary']}" for n, a in enumerate(batch))
                       + f"\n\nReturn JSON {{\"scores\": [...]}} with exactly {len(batch)} integers, in the same order.")
             try:
@@ -857,6 +868,7 @@ def briefing():
     sections = []
     for title, params, n in (("World", {"view": "top", "region": "world"}, 10),
                              ("AI", {"view": "top", "region": "ai"}, 5),
+                             ("Pursuits", {"view": "top", "region": "pursuits"}, 5),
                              ("Sweden", {"view": "top", "region": "sweden", "lang": "en"}, 5)):
         if params["region"] in CONFIG["regions"]:
             sections.append({"title": title, "region": params["region"], "stories": stories(params)["stories"][:n]})

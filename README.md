@@ -2,7 +2,7 @@
 
 **A local news reader that puts every paper's coverage of a story side by side, and uses a local LLM to summarize it, compare the angles, and flag where the papers disagree.**
 
-Crosswire pulls the public RSS feeds of 20 outlets (international papers, Swedish media and AI newsletters), groups articles about the same event across outlets, and ranks stories by how important they are rather than by which paper ran them. All AI work runs on your own Mac through [Ollama](https://ollama.com). No cloud API, no account, no tracking.
+Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and AI newsletters, groups articles about the same event across outlets, and ranks stories by how important they are rather than by which paper ran them. All AI work runs on your own Mac through [Ollama](https://ollama.com). No cloud API, no account, no tracking.
 
 ![Crosswire demo: Top stories, Briefing, AI news, a topic timeline and keyboard shortcuts](docs/demo.gif)
 
@@ -24,10 +24,11 @@ Crosswire pulls the public RSS feeds of 20 outlets (international papers, Swedis
 
 ### Ranking and tabs
 - **Importance ranking.** The local model rates every article 1–5 as a front-page editor would, without seeing which outlet wrote it. Homepage placement, freshness and how many papers cover the story adjust the score. Major fresh stories are marked **Breaking**.
-- **Briefing.** The 10 biggest world stories, the top 5 AI stories and the top 5 Swedish stories on one page, each with its summary and a link to every paper's version.
+- **Briefing.** The 10 biggest world stories, the top 5 AI stories, 5 Pursuits reads and the top 5 Swedish stories (in English) on one page, each with its summary and a link to every paper's version.
 - **Top stories / Latest.** International news ranked by importance, or newest first.
 - **AI.** News and analysis from SemiAnalysis, Import AI, Interconnects, One Useful Thing, Simon Willison, MIT Technology Review, The Verge, TechCrunch, Ars Technica and The Decoder. It uses its own editor perspective for ranking, and in-depth newsletter analysis counts as news. It looks back 7 days instead of 3, since newsletters publish weekly.
-- **Sverige / Sweden (EN).** Swedish news from SVT, Ekot, DN, SvD and DI, in Swedish or machine-translated into idiomatic English.
+- **Sverige.** Swedish news from SVT, Ekot, DN, SvD and DI. The Briefing shows the top Swedish stories machine-translated into idiomatic English.
+- **Pursuits.** Fun reads in the spirit of Bloomberg Pursuits: film, TV, books, music, food, travel and style from FT Life & Arts, WSJ Off Duty and NYT Arts. Ranked by how enjoyable a read is, never marked as breaking, and it looks back 7 days.
 - **Following + timelines.** Follow any story or keywords. New stories on that topic are picked up automatically, and **Timeline** shows two weeks of coverage on the topic day by day.
 - **Reader.** Pick articles with **+ Reader** and go through them as swipeable cards (trackpad swipe, drag, or arrow keys).
 - **Saved.** Star articles to keep them past the 14-day cleanup.
@@ -100,7 +101,7 @@ Without Ollama, Crosswire still fetches and groups stories by text similarity. T
 | `regions` | Which outlets appear in which tab (`world`, `sweden`, `ai`). |
 | `colors` | Each outlet's accent colour. |
 | `refresh_minutes`, `window_hours`, `keep_days` | Fetch interval, how far back the news tabs look, and how long articles are kept. |
-| `region_window_hours` | A longer look-back for specific tabs (AI uses 168 h). |
+| `region_window_hours` | A longer look-back for specific tabs (AI and Pursuits use 168 h). |
 | `ollama` | Model name, URL, and a cap on LLM pair checks per refresh. |
 | `notifications` | Turn breaking-story and followed-topic alerts on or off. |
 
