@@ -57,6 +57,8 @@ Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and A
 
 In the Reader: `←` `→` move between cards, `Enter` opens the article, `D` marks it done.
 
+In the Mac app's reading pane: `⇧⌘R` reader view / original page, `⌘+` `⌘−` `⌘0` text size, `⌘[` `⌘]` back / forward, `⇧⌘O` open in browser, `Esc` close the article.
+
 ---
 
 ## How it works
@@ -76,7 +78,7 @@ RSS feeds ──► SQLite (news.db) ──► TF-IDF similarity ──► borde
 3. **Enrich.** The local model rates importance, translates Swedish items, and writes each story's label, summary, angles and disagreements. Stories are remembered by their set of articles, so a story that grows keeps its text and gets a "what's new" note rather than starting over.
 4. **Serve.** A small `http.server` API feeds a single-page UI written in vanilla JavaScript.
 
-**Stack:** Python 3.9 standard library only (no pip installs), SQLite, vanilla HTML/CSS/JS, Swift (Cocoa + WebKit), Ollama with `gemma4:12b`.
+**Stack:** Python 3.9 standard library only (no pip installs), SQLite, vanilla HTML/CSS/JS, Swift (Cocoa + WebKit), Mozilla Readability.js for reader view, Ollama with `gemma4:12b`.
 
 ---
 
@@ -125,9 +127,11 @@ Grouping thresholds (`LINK_T`, `BORDER_T`, `MAX_GAP_H`, `MAX_CLUSTER`) are at th
 server.py          fetching, grouping, LLM passes, ranking, API, auto-restart
 static/index.html  the whole web UI (vanilla JS, light and dark mode)
 feeds.json         sources, tabs and settings
-mac/main.swift     native app: window, reading pane, notifications
+mac/main.swift     native app: window, reading pane, reader view, accounts, notifications
+mac/extract.js     pulls the article out of a page for reader view (strips banners, spots paywalls)
+mac/Readability.js Mozilla's article extractor (Apache-2.0, vendored)
 mac/build.sh       builds and ad-hoc signs Crosswire.app
 ```
 
 ## A note on content
-Crosswire shows only what publishers put in their public RSS feeds (headlines and short summaries) and links to the original articles. Reading full articles uses your own subscriptions on the publishers' sites. Your database of fetched articles (`news.db`) stays on your machine and isn't part of this repository.
+Crosswire shows only what publishers put in their public RSS feeds (headlines and short summaries) and links to the original articles. Reading full articles uses your own subscriptions on the publishers' sites. Reader view only reformats the page you've loaded with your own sign-in, on your own Mac; nothing is fetched by the server or stored. Your database of fetched articles (`news.db`) stays on your machine and isn't part of this repository.
