@@ -1,7 +1,7 @@
 // Crosswire.app: a native macOS window around the local Crosswire server.
 // Starts server.py if it isn't already running and stops it on quit (only if this app started it).
-// Articles open in a reading pane on the right, showing the paper's own page. Sign in to each paper
-// once inside the pane; the login is kept between launches.
+// Articles open in a reading pane on the right, in a clean reader view pulled from the paper's own page
+// (⇧⌘R shows the original page). Sign in to each paper once inside the pane; the login is kept between launches.
 import Cocoa
 import UserNotifications
 import WebKit
@@ -24,26 +24,107 @@ func symbolButton(_ name: String, _ tip: String, _ target: AnyObject, _ action: 
 }
 
 // MARK: - Reading pane
+//
+// Two web views share the pane. `pageView` loads the paper's real page (with your saved sign-in), and
+// `readerView` shows the article text pulled out of it, typeset like the rest of Crosswire. If the
+// article can't be extracted (a paywall you aren't signed in to, a page that isn't an article), the
+// pane shows the original page so you can sign in or read it as-is. ⇧⌘R switches between the two.
+
+let readerScripts: (lib: String, extract: String)? = {
+    guard let lib = Bundle.main.url(forResource: "Readability", withExtension: "js"),
+          let ex = Bundle.main.url(forResource: "extract", withExtension: "js"),
+          let l = try? String(contentsOf: lib, encoding: .utf8),
+          let e = try? String(contentsOf: ex, encoding: .utf8) else { return nil }
+    return (l, e)
+}()
+
+func htmlEscape(_ s: String) -> String {
+    s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+     .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+}
+
+let readerCSS = """
+:root { --bg: #fffdf9; --ink: #1d1b18; --muted: #6f6a62; --line: #e4ded4; --accent: #8a3b12;
+  --serif: "Iowan Old Style", "Charter", Georgia, ui-serif, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1f1d1a; --ink: #ece7df; --muted: #9a9389; --line: #34302b; --accent: #e39b6b; } }
+html { background: var(--bg); }
+body { margin: 0; color: var(--ink); font: 19px/1.62 var(--serif); -webkit-font-smoothing: antialiased; }
+.cw-page { max-width: 680px; margin: 0 auto; padding: 44px 32px 80px; }
+.site { font: 700 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 700 34px/1.18 var(--serif); letter-spacing: -0.012em; margin: 12px 0 14px; }
+.meta { font: 14px/1.4 var(--sans); color: var(--muted); padding-bottom: 22px; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
+.meta b { color: var(--ink); font-weight: 600; }
+#body h1, #body h2, #body h3 { font-family: var(--serif); line-height: 1.25; margin: 1.6em 0 .5em; }
+#body h1 { font-size: 26px; } #body h2 { font-size: 23px; } #body h3 { font-size: 20px; }
+#body p { margin: 0 0 1.05em; }
+#body a { color: inherit; text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 2px; }
+#body a:hover { color: var(--accent); }
+#body img, #body video, #body svg, #body picture { max-width: 100%; height: auto; border-radius: 4px; }
+#body figure { margin: 1.6em 0; }
+#body figcaption, #body figure small { font: 13px/1.45 var(--sans); color: var(--muted); margin-top: 6px; display: block; }
+#body blockquote { margin: 1.4em 0; padding: 0 0 0 20px; border-left: 3px solid var(--accent); color: var(--muted); font-style: italic; }
+#body ul, #body ol { padding-left: 1.3em; } #body li { margin-bottom: .4em; }
+#body pre, #body code { font: 14px/1.5 ui-monospace, Menlo, monospace; }
+#body pre { background: color-mix(in srgb, var(--line) 45%, transparent); padding: 12px 14px; border-radius: 6px; overflow-x: auto; }
+#body table { border-collapse: collapse; font: 14px/1.4 var(--sans); width: 100%; }
+#body td, #body th { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+#body hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); font: 13px/1.4 var(--sans); color: var(--muted); }
+.short { font: 14px/1.45 var(--sans); color: var(--muted); background: color-mix(in srgb, var(--line) 45%, transparent);
+  border-radius: 8px; padding: 10px 14px; margin-bottom: 26px; }
+.short a, footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.wait { display: flex; align-items: center; justify-content: center; height: 100vh; font: 14px var(--sans); color: var(--muted); }
+"""
 
 final class ReaderController: NSViewController, WKNavigationDelegate, WKUIDelegate {
-    var webView: WKWebView!
+    var pageView: WKWebView!     // the paper's own page
+    var readerView: WKWebView!   // the extracted article
     let titleLabel = NSTextField(labelWithString: "")
     var backButton: NSButton!
     var forwardButton: NSButton!
+    var readerButton: NSButton!
     var popups: [NSWindow] = []
     var onClose: (() -> Void)?
+
+    /// The user's choice: show articles in reader view when possible.
+    var readerOn = UserDefaults.standard.object(forKey: "readerView") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(readerOn, forKey: "readerView"); updateChrome() }
+    }
+    var showingReader = false
+    var article: [String: Any]? = nil  // the extract on screen
+    var note = ""                      // why we fell back to the original page
+    var token = 0                      // bumps on every new page, so stale extraction attempts stop
+    var waitingForPage = false         // reader view wants the next page load extracted
+    var signInWatch = false            // showing a paywalled original: switch to reader view once you've signed in
 
     override func loadView() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()  // persistent cookies = stay signed in
-        webView = WKWebView(frame: .zero, configuration: config)
-        webView.customUserAgent = safariUA
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
+        if let s = readerScripts {
+            // Readability lives in its own script world: invisible to the page, immune to its CSP
+            config.userContentController.addUserScript(
+                WKUserScript(source: s.lib, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
+        }
+        pageView = WKWebView(frame: .zero, configuration: config)
+        pageView.customUserAgent = safariUA
+        pageView.navigationDelegate = self
+        pageView.uiDelegate = self
+        pageView.allowsBackForwardNavigationGestures = true
+
+        let rconfig = WKWebViewConfiguration()
+        rconfig.websiteDataStore = .default()  // images load with the same cookies as the page
+        rconfig.defaultWebpagePreferences.allowsContentJavaScript = false  // extracted HTML never runs scripts
+        readerView = WKWebView(frame: .zero, configuration: rconfig)
+        readerView.navigationDelegate = self
+        readerView.uiDelegate = self
+        readerView.pageZoom = CGFloat(UserDefaults.standard.object(forKey: "readerZoom") as? Double ?? 1.0)
+        readerView.isHidden = true
 
         backButton = symbolButton("chevron.left", "Back (⌘[)", self, #selector(goBack))
         forwardButton = symbolButton("chevron.right", "Forward (⌘])", self, #selector(goForward))
+        readerButton = symbolButton("doc.plaintext", "Reader View (⇧⌘R)", self, #selector(toggleReader))
         let browser = symbolButton("safari", "Open in Browser (⇧⌘O)", self, #selector(openInBrowser))
         let close = symbolButton("xmark", "Close Article (Esc)", self, #selector(closeReader))
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -51,18 +132,29 @@ final class ReaderController: NSViewController, WKNavigationDelegate, WKUIDelega
         titleLabel.font = .systemFont(ofSize: 12)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let bar = NSStackView(views: [backButton, forwardButton, titleLabel, browser, close])
+        let bar = NSStackView(views: [backButton, forwardButton, titleLabel, readerButton, browser, close])
         bar.orientation = .horizontal
         bar.spacing = 8
         bar.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
         bar.setHuggingPriority(.defaultLow, for: .horizontal)
 
+        let content = NSView()
+        for v in [pageView!, readerView!] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(v)
+            NSLayoutConstraint.activate([v.topAnchor.constraint(equalTo: content.topAnchor),
+                                         v.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+                                         v.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+                                         v.trailingAnchor.constraint(equalTo: content.trailingAnchor)])
+        }
+
+        content.setContentHuggingPriority(.init(1), for: .vertical)  // the article takes all the height below the bar
         let divider = NSBox(); divider.boxType = .separator
-        let root = NSStackView(views: [bar, divider, webView])
+        let root = NSStackView(views: [bar, divider, content])
         root.orientation = .vertical
         root.spacing = 0
         root.alignment = .leading
-        for v in [bar, divider, webView!] as [NSView] {
+        for v in [bar, divider, content] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             v.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
         }
@@ -71,40 +163,235 @@ final class ReaderController: NSViewController, WKNavigationDelegate, WKUIDelega
         updateChrome()
     }
 
-    func open(_ url: URL) {
+    // MARK: Opening pages
+
+    /// `reader: false` opens the page as-is (sign-in pages), without changing the reader view setting.
+    func open(_ url: URL, reader: Bool = true) {
         _ = view
-        webView.load(URLRequest(url: url))
+        beginPage(reader: reader)
+        pageView.load(URLRequest(url: url))
     }
+
+    /// A new page is coming into `pageView`: in reader mode, cover it with a loading screen and extract it once it loads.
+    func beginPage(reader: Bool = true) {
+        token += 1
+        article = nil
+        note = ""
+        signInWatch = false
+        waitingForPage = reader && readerOn && readerScripts != nil
+        if waitingForPage {
+            readerView.loadHTMLString("<html><head><style>\(readerCSS)</style></head><body><div class=wait>Loading…</div></body></html>",
+                                      baseURL: nil)
+            show(reader: true)
+            // heavy pages can take a long time to report "finished"; try anyway after a while
+            let t = token
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+                guard let self = self, self.token == t, self.waitingForPage else { return }
+                self.extract(t, attempt: 1, early: true)
+            }
+        } else {
+            show(reader: false)
+        }
+    }
+
+    func show(reader: Bool) {
+        showingReader = reader
+        readerView.isHidden = !reader
+        pageView.isHidden = reader
+        updateChrome()
+    }
+
+    // MARK: Extraction
+
+    /// `early`: the page hasn't finished loading yet, so only take a usable article; otherwise wait for the load.
+    func extract(_ t: Int, attempt: Int, early: Bool = false) {
+        guard t == token, let s = readerScripts else { return }
+        waitingForPage = false
+        pageView.evaluateJavaScript(s.extract, in: nil, in: .defaultClient) { [weak self] result in
+            guard let self = self, t == self.token else { return }
+            var a: [String: Any]? = nil
+            if case .success(let v) = result, let json = v as? String {
+                a = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+            }
+            let status = a?["status"] as? String ?? "none"
+            if early && status != "ok" { self.waitingForPage = true; return }
+            switch status {
+            case "ok":
+                self.render(a!, t)
+            case "pending" where attempt < 8, "none" where attempt < 4:
+                // still loading, or the site is confirming your subscription: look again shortly
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.extract(t, attempt: attempt + 1) }
+            default:
+                self.note = status == "none" ? "" : "Sign in to read this in reader view"
+                self.signInWatch = status != "none"
+                self.show(reader: false)
+            }
+        }
+    }
+
+    /// While a paywalled article shows as the original page, every page load in the sign-in flow checks whether
+    /// the full article is now readable, and if so switches to reader view; otherwise the page stays as it is.
+    func afterSignIn(_ t: Int) {
+        guard let s = readerScripts else { return }
+        for delay in [0.0, 2.0] {  // NYT confirms access a moment after loading
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self, t == self.token, self.signInWatch, !self.showingReader else { return }
+                self.pageView.evaluateJavaScript(s.extract, in: nil, in: .defaultClient) { r in
+                    guard t == self.token, self.signInWatch, case .success(let v) = r, let json = v as? String,
+                          let a = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                          a["status"] as? String == "ok" else { return }
+                    self.signInWatch = false
+                    self.note = ""
+                    self.render(a, t)
+                }
+            }
+        }
+    }
+
+    func render(_ a: [String: Any], _ t: Int) {
+        let words = a["words"] as? Int ?? 0
+        if let old = article {
+            // already showing this article: only swap in the body if the page has since loaded more of it
+            if words > (old["words"] as? Int ?? 0) + 40, let body = a["content"] as? String,
+               let js = try? JSONSerialization.data(withJSONObject: [body]),
+               let arr = String(data: js, encoding: .utf8) {
+                article = a
+                readerView.evaluateJavaScript("document.getElementById('body').innerHTML = \(arr)[0]")
+            }
+            return
+        }
+        do {
+            article = a
+            let s = { (k: String) in htmlEscape(a[k] as? String ?? "") }
+            let mins = max(1, Int((Double(words) / 230).rounded()))
+            let meta = [s("byline").isEmpty ? "" : "<b>\(s("byline"))</b>", s("date"), "\(mins) min read"]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+            let site = s("site").isEmpty ? htmlEscape(pageView.url?.host?.replacingOccurrences(of: "www.", with: "") ?? "") : s("site")
+            let html = """
+            <!doctype html><html lang="\(s("lang"))" dir="\(s("dir").isEmpty ? "auto" : s("dir"))"><head><meta charset="utf-8">
+            <title>\(s("title"))</title><style>\(readerCSS)</style></head><body><div class="cw-page">
+            <div class="site">\(site)</div><h1>\(s("title"))</h1><div class="meta">\(meta)</div>
+            \(words < 150 ? "<div class=\"short\">This may be only a preview. If it stops short, <a href=\"crosswire:original\">view the original page</a> and sign in.</div>" : "")
+            <article id="body">\(a["content"] as? String ?? "")</article>
+            <footer>Reader view of the page at \(site). <a href="crosswire:original">View original page →</a></footer>
+            </div></body></html>
+            """
+            readerView.loadHTMLString(html, baseURL: pageView.url)
+            show(reader: true)
+        }
+        // sites that confirm your subscription after loading (NYT) fill in the rest of the text later
+        for delay in [2.0, 5.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self, self.token == t, self.showingReader, let s = readerScripts else { return }
+                self.pageView.evaluateJavaScript(s.extract, in: nil, in: .defaultClient) { r in
+                    guard self.token == t, case .success(let v) = r, let json = v as? String,
+                          let a = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                          a["status"] as? String == "ok" else { return }
+                    self.render(a, t)
+                }
+            }
+        }
+    }
+
+    // MARK: Toolbar
 
     func updateChrome() {
-        backButton.isEnabled = webView.canGoBack
-        forwardButton.isEnabled = webView.canGoForward
-        let host = webView.url?.host?.replacingOccurrences(of: "www.", with: "") ?? ""
-        let title = webView.title ?? ""
-        titleLabel.stringValue = webView.isLoading && title.isEmpty ? "Loading \(host)…"
-                                 : [host, title].filter { !$0.isEmpty }.joined(separator: " · ")
+        guard backButton != nil else { return }
+        backButton.isEnabled = pageView.canGoBack
+        forwardButton.isEnabled = pageView.canGoForward
+        readerButton.isEnabled = readerScripts != nil
+        readerButton.contentTintColor = showingReader ? .controlAccentColor : nil
+        readerButton.toolTip = showingReader ? "Show Original Page (⇧⌘R)" : "Reader View (⇧⌘R)"
+        let host = pageView.url?.host?.replacingOccurrences(of: "www.", with: "") ?? ""
+        let title = (showingReader ? article?["title"] as? String : nil) ?? pageView.title ?? ""
+        if pageView.isLoading && title.isEmpty && article == nil {
+            titleLabel.stringValue = "Loading \(host)…"
+        } else {
+            titleLabel.stringValue = [host, title, showingReader ? "" : note].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
     }
 
-    @objc func goBack() { webView.goBack() }
-    @objc func goForward() { webView.goForward() }
-    @objc func openInBrowser() { if let u = webView.url { NSWorkspace.shared.open(u) } }
+    @objc func goBack() { if pageView.canGoBack { beginPage(); pageView.goBack() } }
+    @objc func goForward() { if pageView.canGoForward { beginPage(); pageView.goForward() } }
+    @objc func openInBrowser() { if let u = pageView.url { NSWorkspace.shared.open(u) } }
     @objc func closeReader() {
-        webView.loadHTMLString("", baseURL: nil)
+        token += 1
+        signInWatch = false
+        waitingForPage = false
+        article = nil
+        pageView.loadHTMLString("", baseURL: nil)
+        readerView.loadHTMLString("", baseURL: nil)
         onClose?()
+    }
+
+    /// ⇧⌘R: switch this article between reader view and the original page, and remember the choice.
+    @objc func toggleReader() {
+        guard readerScripts != nil else { return }
+        signInWatch = false
+        if showingReader {
+            readerOn = false
+            token += 1
+            show(reader: false)
+        } else {
+            readerOn = true
+            note = ""
+            if article != nil { show(reader: true) }  // already extracted
+            else if pageView.url != nil, !pageView.isLoading { extract(token, attempt: 1) }
+            else { waitingForPage = true }
+        }
+    }
+
+    func zoom(_ factor: CGFloat?) {
+        readerView.pageZoom = factor.map { min(2.0, max(0.7, readerView.pageZoom * $0)) } ?? 1.0
+        UserDefaults.standard.set(Double(readerView.pageZoom), forKey: "readerZoom")
+    }
+
+    // MARK: Navigation
+
+    func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard w === readerView, let url = action.request.url else { return decisionHandler(.allow) }
+        if url.scheme == "crosswire" {  // the "View original page" link
+            token += 1
+            show(reader: false)
+            return decisionHandler(.cancel)
+        }
+        if action.navigationType == .linkActivated {
+            // same-page anchors (footnotes) scroll; any other link opens in the pane
+            if url.fragment != nil, url.absoluteString.split(separator: "#").first == pageView.url?.absoluteString.split(separator: "#").first {
+                return decisionHandler(.allow)
+            }
+            open(url)
+            return decisionHandler(.cancel)
+        }
+        decisionHandler(.allow)
     }
 
     func webView(_ w: WKWebView, didStartProvisionalNavigation n: WKNavigation!) { updateChrome() }
     func webView(_ w: WKWebView, didCommit n: WKNavigation!) { updateChrome() }
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { updateChrome() }
-    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { updateChrome() }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if w === pageView, waitingForPage { extract(token, attempt: 1) }
+        else if w === pageView, signInWatch, !showingReader { afterSignIn(token) }
+        updateChrome()
+    }
+    func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { pageFailed(w, e) }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { pageFailed(w, e) }
+    func pageFailed(_ w: WKWebView, _ e: Error) {
+        // a load replaced by the next one isn't a failure; a real one shows the page's own error, not endless "Loading…"
+        let err = e as NSError
+        let replaced = (err.domain == NSURLErrorDomain && err.code == NSURLErrorCancelled)
+                       || (err.domain == "WebKitErrorDomain" && err.code == 102)
+        if w === pageView, waitingForPage, !replaced { waitingForPage = false; show(reader: false) }
+        updateChrome()
+    }
 
     // Links that want a new window: real popups (e.g. "Sign in with Google/Apple") get a small
     // window so the sign-in flow can finish; plain target=_blank links stay in the pane.
     func webView(_ w: WKWebView, createWebViewWith config: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         let isPopup = windowFeatures.width != nil || windowFeatures.height != nil
-        if !isPopup {
-            if let u = action.request.url { w.load(URLRequest(url: u)) }
+        if !isPopup || w === readerView {
+            if let u = action.request.url { open(u) }
             return nil
         }
         let popup = WKWebView(frame: NSRect(x: 0, y: 0, width: 520, height: 680), configuration: config)
@@ -163,7 +450,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         split.splitView.autosaveName = "CrosswireSplit"
         reader.onClose = { [weak self] in self?.setReader(open: false) }
         _ = reader.view
-        reader.webView.addObserver(reader, forKeyPath: "title", options: .new, context: nil)
+        reader.pageView.addObserver(reader, forKeyPath: "title", options: .new, context: nil)
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 920),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -355,6 +642,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc func articleBack(_ sender: Any?) { reader.goBack() }
     @objc func articleForward(_ sender: Any?) { reader.goForward() }
     @objc func articleInBrowser(_ sender: Any?) { reader.openInBrowser() }
+    @objc func articleReader(_ sender: Any?) { reader.toggleReader() }
+    // Sign in to a paper inside the pane: the login is stored with the pane, separately from your browser's.
+    @objc func signIn(_ sender: NSMenuItem) {
+        guard let u = sender.representedObject as? URL else { return }
+        reader.open(u, reader: false)
+        setReader(open: true)
+    }
+    @objc func textBigger(_ sender: Any?) { reader.zoom(1.1) }
+    @objc func textSmaller(_ sender: Any?) { reader.zoom(1 / 1.1) }
+    @objc func textActual(_ sender: Any?) { reader.zoom(nil) }
 
     func buildMenu() {
         let main = NSMenu()
@@ -379,9 +676,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                       item("Restart Server", #selector(restartServer(_:)), "r", [.command, .option])])
         menu("Article", [item("Back", #selector(articleBack(_:)), "["),
                          item("Forward", #selector(articleForward(_:)), "]"),
+                         item("Reader View / Original Page", #selector(articleReader(_:)), "r", [.command, .shift]),
                          item("Open in Browser", #selector(articleInBrowser(_:)), "o", [.command, .shift]),
                          .separator(),
+                         item("Bigger Text", #selector(textBigger(_:)), "+"),
+                         item("Smaller Text", #selector(textSmaller(_:)), "-"),
+                         item("Actual Size", #selector(textActual(_:)), "0"),
+                         .separator(),
                          item("Close Article", #selector(closeArticle(_:)), "\u{1b}", [])])
+        let papers = [("Financial Times", "https://accounts.ft.com/login"),
+                      ("The Wall Street Journal", "https://www.wsj.com/client/login"),
+                      ("The New York Times", "https://myaccount.nytimes.com/auth/login")]
+        menu("Accounts", papers.map { name, url in
+            let i = item("Sign In to \(name)…", #selector(signIn(_:)), "")
+            i.representedObject = URL(string: url)
+            return i
+        })
         menu("Window", [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
                         item("Close Window", #selector(NSWindow.performClose(_:)), "w")])
         NSApp.mainMenu = main

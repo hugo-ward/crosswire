@@ -6,6 +6,7 @@ APP="$HOME/Applications/Crosswire.app"
 TMP=$(mktemp -d)
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O main.swift -o "$APP/Contents/MacOS/Crosswire" -framework Cocoa -framework WebKit -framework UserNotifications
+cp Readability.js extract.js "$APP/Contents/Resources/"
 swiftc icon.swift -o "$TMP/icon" -framework Cocoa && "$TMP/icon" "$TMP/icon.png"
 mkdir "$TMP/AppIcon.iconset"
 for s in 16 32 128 256 512; do

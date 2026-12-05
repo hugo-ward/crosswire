@@ -36,7 +36,8 @@ Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and A
 
 ### Mac app
 - **Native window** (Swift + WebKit) that starts the server for you.
-- **Reading pane.** Articles open beside the story list on the paper's own site. Sign in once inside the pane and your subscriptions work, with logins kept between launches.
+- **Reading pane.** Articles open beside the story list, never in a browser. Sign in once from the **Accounts** menu (FT, WSJ, NYT) or inside the pane, and your subscriptions work, with logins kept between launches. If an article opens behind a paywall, sign in right there and it switches to reader view.
+- **Reader view.** The article is pulled out of the paper's page (with [Readability.js](https://github.com/mozilla/readability), the engine behind Firefox Reader View) and set in Crosswire's own typography, free of ads, cookie banners and clutter, in light or dark mode. If an article can't be extracted, for example behind a paywall you aren't signed in to, the pane shows the original page instead. **⇧⌘R** switches between reader view and the original page; **⌘+ / ⌘−** change the text size.
 - **Notifications** for new breaking stories and for new coverage of topics you follow. Clicking one opens the article.
 - **Restart Server** (⌥⌘R). The server also restarts itself whenever `server.py` or `feeds.json` changes, after checking that the new code compiles.
 
