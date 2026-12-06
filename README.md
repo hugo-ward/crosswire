@@ -1,8 +1,18 @@
 # Crosswire
 
-**A local news reader that puts every paper's coverage of a story side by side, and uses a local LLM to summarize it, compare the angles, and flag where the papers disagree.**
+**My personal news reader: built around the papers I read and the topics I follow. It puts every paper's coverage of a story side by side, and uses a local LLM to summarize it, compare the angles, and flag where the papers disagree.**
 
 Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and AI newsletters, groups articles about the same event across outlets, and ranks stories by how important they are rather than by which paper ran them. All AI work runs on your own Mac through [Ollama](https://ollama.com). No cloud API, no account, no tracking.
+
+### Why I built it
+There are plenty of news readers, and Crosswire isn't trying to reinvent the category. It's built for one reader: me. Rather than a general-purpose feed, it's tuned to exactly what I read:
+
+- **My papers.** The FT, WSJ and NYT, side by side, because I read all three and wanted to see where they agree and where they don't.
+- **AI.** The topic I follow most closely gets its own tab, built from the newsletters and outlets I actually trust (SemiAnalysis, Import AI, Interconnects, Simon Willison and others), with ranking tuned for in-depth analysis rather than just headlines.
+- **Sweden.** I'm Swedish, so there's a Sverige tab with SVT, Ekot, DN, SvD and DI, and the daily Briefing includes the top Swedish stories translated into English.
+- **The rest of what I read.** F1, the Premier League and weekend reads (film, books, food, travel).
+
+Everything personal lives in `feeds.json`, so anyone who wants their own version can swap in their own sources and tabs.
 
 ![Crosswire demo: Top stories, Briefing, the AI tab, an article in reader view and the original page, Following and keyboard shortcuts](docs/demo.gif)
 
