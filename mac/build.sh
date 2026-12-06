@@ -30,6 +30,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
-codesign --force --deep -s - "$APP"
+# Sign with a local "Crosswire Local Signing" certificate if there is one (macOS only lets signed apps ask
+# for notification permission); otherwise ad-hoc. See README: Notifications.
+IDENT="Crosswire Local Signing"
+if security find-identity -p codesigning | grep -q "\"$IDENT\""; then
+  codesign --force --deep -s "$IDENT" "$APP"
+else
+  codesign --force --deep -s - "$APP"
+fi
 rm -rf "$TMP"
 echo "Built $APP"

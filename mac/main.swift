@@ -548,7 +548,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func startNotifications() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.requestAuthorization(options: [.alert, .sound]) { ok, _ in self.notificationsAllowed = ok }
+        center.requestAuthorization(options: [.alert, .sound]) { ok, err in
+            self.notificationsAllowed = ok
+            NSLog("Crosswire: notification permission \(ok ? "granted" : "not granted") \(err.map { "\($0)" } ?? "")")
+        }
         pollNotifications()
         Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in self.pollNotifications() }
     }
@@ -647,6 +650,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc func reloadList(_ sender: Any?) { listView.load(URLRequest(url: serverURL)) }
+    @objc func testNotification(_ sender: Any?) {
+        UNUserNotificationCenter.current().getNotificationSettings { st in
+            NSLog("Crosswire: notification settings auth=\(st.authorizationStatus.rawValue) alert=\(st.alertSetting.rawValue)")
+        }
+        show(title: "Crosswire", body: "Notifications are working. Big breaking news will show up like this.", url: nil)
+    }
     @objc func closeArticle(_ sender: Any?) { if !readerItem.isCollapsed { reader.closeReader() } }
     @objc func articleBack(_ sender: Any?) { reader.goBack() }
     @objc func articleForward(_ sender: Any?) { reader.goForward() }
@@ -682,6 +691,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                       item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"),
                       item("Select All", #selector(NSText.selectAll(_:)), "a")])
         menu("View", [item("Reload Stories", #selector(reloadList(_:)), "r"),
+                      item("Send Test Notification", #selector(testNotification(_:)), ""),
                       item("Restart Server", #selector(restartServer(_:)), "r", [.command, .option])])
         menu("Article", [item("Back", #selector(articleBack(_:)), "["),
                          item("Forward", #selector(articleForward(_:)), "]"),

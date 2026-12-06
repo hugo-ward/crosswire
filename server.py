@@ -58,8 +58,11 @@ CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, body TEXT,
   url TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS notified(ref TEXT PRIMARY KEY, at REAL);
+CREATE TABLE IF NOT EXISTS alerts(at REAL, tokens TEXT, title TEXT);
+CREATE TABLE IF NOT EXISTS alert_checks(aid TEXT PRIMARY KEY, ok INTEGER, reason TEXT, at REAL);
 """)
-for table, col in (("articles", "importance INTEGER"), ("articles", "home_rank REAL DEFAULT 0"),
+for table, col in (("alerts", "title TEXT"),
+                   ("articles", "importance INTEGER"), ("articles", "home_rank REAL DEFAULT 0"),
                    ("articles", "title_en TEXT"), ("articles", "summary_en TEXT"),
                    ("labels", "label_en TEXT"), ("labels", "angles_en TEXT"),
                    ("labels", "summary TEXT"), ("labels", "summary_en TEXT"),
@@ -730,7 +733,88 @@ def label_pass():
 
 
 def notify_cfg():
-    return {"breaking": True, "follows": True, **CONFIG.get("notifications", {})}
+    return {"breaking": True, "follows": True, "max_per_day": 8, "min_gap_minutes": 45, "fresh_hours": 2,
+            **CONFIG.get("notifications", {})}
+
+
+# Opinion, debate and analysis never trigger an alert, however highly they're rated.
+NOT_NEWS = re.compile(r"\b(opinion|guest essay|editorial|column|letters?|debatt?|debate|ledare|kolumn|krönika|"
+                      r"analys|analysis|review|recension|podcast|newsletter|briefing|the morning|explainer)\b", re.I)
+
+
+def alert_time(g):
+    """When a story became worth a notification: the moment a second paper ran a top-importance (5)
+    news article on it. A single outlet's rating isn't enough; the local model gives out a lot of 5s.
+    None if the story never got there (and always for Pursuits)."""
+    first_by_source = {}
+    for a in sorted(g["items"], key=lambda a: a["published"]):
+        if REGION_OF.get(a["source"]) == "pursuits" or importance(a) < 5:
+            continue
+        if NOT_NEWS.search(a["title"]) or NOT_NEWS.search(a.get("section") or ""):
+            continue
+        first_by_source.setdefault(a["source"], a["published"])
+    times = sorted(first_by_source.values())
+    return times[1] if len(times) >= 2 else None
+
+
+def same_story(a, b):
+    """Two stories' token sets overlap enough to be the same event (a story can regroup as it grows)."""
+    return bool(a and b) and len(a & b) / min(len(a), len(b)) >= 0.4
+
+
+def pick_alerts(cands, sent, now, cfg):
+    """Choose which breaking stories to notify about now.
+    cands: [(alert_time, score, tokenset, payload)]; sent: [(time, tokenset)] of earlier alerts.
+    None within min_gap_minutes of the last, at most max_per_day a day, never the same story twice within
+    18 h, and only while the story is fresh. Returns the eligible payloads, best first; send at most one."""
+    recent = [(t, toks) for t, toks in sent if now - t < 86400]
+    if len(recent) >= cfg["max_per_day"]:
+        return []
+    if recent and now - max(t for t, _ in recent) < cfg["min_gap_minutes"] * 60:
+        return []
+    fresh = [c for c in cands if 0 <= now - c[0] < cfg["fresh_hours"] * 3600
+             and not any(now - t < 18 * 3600 and same_story(c[2], toks) for t, toks in sent)]
+    return [c[3] for c in sorted(fresh, key=lambda c: -c[1])]
+
+
+ALERT_SCHEMA = {"type": "object", "properties": {"alert": {"type": "boolean"}, "reason": {"type": "string"}},
+                "required": ["alert", "reason"]}
+
+
+def alert_judgement(headline, sources, summary, recent):
+    """Ask the local model whether a story deserves a push notification. Returns (ok, reason).
+    If the model is unavailable, the rule-based filter alone decides (ok)."""
+    sent = "\n".join(f"- {t}" for t in recent) or "(none yet)"
+    prompt = (
+        "You are the editor deciding push notifications for a news app, like the breaking-news alerts the BBC, "
+        "NYT or Reuters send to phones. The reader wants only a handful a day.\n\n"
+        "Say YES only for a major, genuinely new development of wide significance: a war or major attack, a "
+        "disaster, a head of government falling or a government formed, a major election result, a landmark "
+        "court ruling or law, a central bank decision that surprises, a death of a world figure, a market crash, "
+        "a big break in an ongoing story (e.g. a budget is agreed, a ceasefire is signed).\n"
+        "Say NO for: reactions, comments and quotes from politicians or experts about a story, analysis, "
+        "features, previews of things that haven't happened yet, routine politics, negotiations that are only "
+        "ongoing, niche or local stories, and anything that is the same event as an alert already sent "
+        "(even in another language or with a new detail).\n\n"
+        f"Alerts already sent in the last two days:\n{sent}\n\n"
+        f"Story: {headline}\nCovered by: {', '.join(sources)}\nSummary: {summary[:900]}\n\n"
+        'Answer as JSON: {"alert": true or false, "reason": "a few words"}')
+    try:
+        r = ollama_json(prompt, ALERT_SCHEMA)
+        return bool(r.get("alert")), str(r.get("reason", ""))[:200]
+    except Exception as e:
+        return True, f"model unavailable ({e.__class__.__name__}); rule only"
+
+
+def story_text(g, idx):
+    """English headline and summary for a story (Swedish stories use their translations)."""
+    lab, _ = find_label(g["items"], idx)
+    a = g["items"][0]
+    sv = REGION_OF.get(a["source"]) == "sweden"
+    head = ((lab and (lab["label_en"] if sv else lab["label"])) or (sv and a.get("title_en")) or a["title"])
+    summ = ((lab and (lab["summary_en"] if sv else lab["summary"])) or (sv and a.get("summary_en"))
+            or a.get("summary") or "")
+    return head, summ
 
 
 def check_notifications():
@@ -750,15 +834,13 @@ def check_notifications():
         sv = REGION_OF.get(a["source"]) == "sweden"
         return ((lab and (lab["label_en"] if sv else lab["label"])) or (sv and a.get("title_en")) or a["title"]), a
 
+    now = time.time()
+    cands = []
     for g in groups:
         ids = [a["id"] for a in g["items"]]
-        if is_breaking(g):
-            refs = ["b:" + i for i in ids]
-            if not any(r in seen for r in refs):
-                title, a = headline(g)
-                out.append(("breaking", "Breaking", f"{title} · {', '.join(sorted({x['source'] for x in g['items']}))}",
-                            a["url"]))
-            marks += refs
+        t = alert_time(g)
+        if t is not None:
+            cands.append((t, score(g), g["tokenset"], g))
         for f in follows:
             if not follow_matches(json.loads(f["terms"]), g["tokenset"]):
                 continue
@@ -772,7 +854,33 @@ def check_notifications():
                 out.append(("follow", f"Following: {f['name']}",
                             f"{n} new article{'s' if n > 1 else ''}: {title}", fresh[0]["url"]))
             marks += refs
-    now = time.time()
+    rows = q("SELECT at, tokens, title FROM alerts")
+    sent = [(r["at"], set(json.loads(r["tokens"]))) for r in rows]
+    recent_titles = [r["title"] for r in rows if r["title"]]  # the last 2 days
+    if first:  # the very first run: treat what's already breaking as sent
+        picked = []
+        for t, _, toks, _ in cands:
+            if now - t < cfg["fresh_hours"] * 3600:
+                q("INSERT INTO alerts(at, tokens) VALUES(?,?)", (now, json.dumps(sorted(toks))))
+    else:
+        # the rule shortlists; the local model makes the final call, once per story (by its earliest article)
+        picked = []
+        for g in pick_alerts(cands, sent, now, cfg):
+            aid = min(g["items"], key=lambda a: a["published"])["id"]
+            done = q("SELECT ok FROM alert_checks WHERE aid=?", (aid,), one=True)
+            if done is not None and not done["ok"]:
+                continue
+            head, summ = story_text(g, idx)
+            ok, why = alert_judgement(head, sorted({x["source"] for x in g["items"]}), summ, recent_titles)
+            q("INSERT OR REPLACE INTO alert_checks VALUES(?,?,?,?)", (aid, int(ok), why, now))
+            if ok:
+                picked = [g]
+                break
+    for g in picked:
+        title, a = headline(g)
+        q("INSERT INTO alerts(at, tokens, title) VALUES(?,?,?)", (now, json.dumps(sorted(g["tokenset"])), story_text(g, idx)[0]))
+        out.append(("breaking", "Breaking", f"{title} · {', '.join(sorted({x['source'] for x in g['items']}))}",
+                    a["url"]))
     for ref in set(marks) - seen:
         q("INSERT OR IGNORE INTO notified VALUES(?,?)", (ref, now))
     if first:
@@ -783,6 +891,8 @@ def check_notifications():
             q("INSERT INTO notifications(kind,title,body,url,created) VALUES(?,?,?,?,?)", (kind, title, body, url, now))
     q("DELETE FROM notified WHERE at < ?", (now - CONFIG["keep_days"] * 86400,))
     q("DELETE FROM notifications WHERE created < ?", (now - 7 * 86400,))
+    q("DELETE FROM alerts WHERE at < ?", (now - 2 * 86400,))
+    q("DELETE FROM alert_checks WHERE at < ?", (now - 7 * 86400,))
     if out:
         status["version"] += 1
 
