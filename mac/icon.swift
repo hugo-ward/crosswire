@@ -1,11 +1,13 @@
 // Renders the Crosswire app icon (1024px PNG) to the path given as the first argument.
+// With "ios" as the second argument the background fills the whole square (iOS rounds the corners itself).
 import Cocoa
 let size: CGFloat = 1024
 let img = NSImage(size: NSSize(width: size, height: size))
 img.lockFocus()
 let inset: CGFloat = 100, r = NSRect(x: inset, y: inset, width: size - 2 * inset, height: size - 2 * inset)
 NSColor(calibratedRed: 0.97, green: 0.95, blue: 0.92, alpha: 1).setFill()
-NSBezierPath(roundedRect: r, xRadius: 185, yRadius: 185).fill()
+if CommandLine.arguments.dropFirst(2).first == "ios" { NSRect(x: 0, y: 0, width: size, height: size).fill() }
+else { NSBezierPath(roundedRect: r, xRadius: 185, yRadius: 185).fill() }
 // three crossing "wires", one per paper
 let colors = [NSColor(calibratedWhite: 0.17, alpha: 1),
               NSColor(calibratedRed: 0.75, green: 0.34, blue: 0.48, alpha: 1),

@@ -10,6 +10,7 @@ Run:  python3 server.py   then open http://127.0.0.1:8765
 import email.utils
 import hashlib
 import html
+import ipaddress
 import json
 import math
 import os
@@ -31,7 +32,29 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 ROOT = Path(__file__).resolve().parent
 CONFIG = json.loads((ROOT / "feeds.json").read_text())
 DB_PATH = ROOT / "news.db"
-HOST, PORT = "127.0.0.1", 8765
+# Listens on every interface so the iPhone web app can reach it, but answers only this Mac, the local
+# network and Tailscale (see allowed_client). Set "host": "127.0.0.1" in feeds.json to keep it Mac-only.
+HOST, PORT = CONFIG.get("host", "0.0.0.0"), 8765
+PRIVATE_NETS = [ipaddress.ip_network(n) for n in (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+    "100.64.0.0/10",  # Tailscale
+    "::1/128", "fe80::/10", "fc00::/7")]
+STATIC_FILES = {  # path -> (file under static/, content type)
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+    "/apple-touch-icon.png": ("icons/apple-touch-icon.png", "image/png"),
+    "/icons/icon-192.png": ("icons/icon-192.png", "image/png"),
+    "/icons/icon-512.png": ("icons/icon-512.png", "image/png"),
+}
+
+
+def allowed_client(addr):
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return any(ip in n for n in PRIVATE_NETS)
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Crosswire/1.0"
 
 # Similarity thresholds for grouping (TF-IDF cosine on headline + summary).
@@ -1033,11 +1056,23 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def refuse(self):
+        """True (and a 403 sent) when the request comes from outside this Mac / LAN / Tailscale."""
+        if allowed_client(self.client_address[0]):
+            return False
+        self.send(403, {"error": "forbidden"})
+        return True
+
     def do_GET(self):
+        if self.refuse():
+            return
         u = urlparse(self.path)
         params = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == "/":
             return self.send(200, (ROOT / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path in STATIC_FILES:
+            name, ctype = STATIC_FILES[u.path]
+            return self.send(200, (ROOT / "static" / name).read_bytes(), ctype)
         if u.path == "/api/stories":
             return self.send(200, stories(params))
         if u.path == "/api/queue":
@@ -1072,6 +1107,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
+        if self.refuse():
+            return
         path, b = urlparse(self.path).path, self.body()
         if path == "/api/refresh":
             threading.Thread(target=refresh, daemon=True).start()

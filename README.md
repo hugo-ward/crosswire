@@ -45,6 +45,11 @@ Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and A
 - **Notifications** for new breaking stories and for new coverage of topics you follow. Clicking one opens the article.
 - **Restart Server** (⌥⌘R). The server also restarts itself whenever `server.py` or `feeds.json` changes, after checking that the new code compiles.
 
+### iPhone app
+- **Home-screen web app.** Open Crosswire in Safari on your iPhone and add it to the Home Screen. It opens full screen with its own icon, like a native app. There's no App Store, Xcode or signing involved, so it never expires.
+- **Phone layout.** Single-column stories, tabs you swipe sideways, bigger tap targets, swipeable Reader cards, and light or dark mode to match the phone. It catches up on new stories as soon as you open it.
+- **Your Mac does the work.** The phone shows what the server on your Mac has fetched and summarized, so the Mac needs to be awake. On the same Wi-Fi it works as is. Away from home, install [Tailscale](https://tailscale.com) on both devices. The server only answers this Mac, the local network and Tailscale.
+
 ### Keyboard shortcuts
 | Key | Action |
 |---|---|
@@ -97,7 +102,12 @@ python3 server.py          # then open http://127.0.0.1:8765
 
 # 3. Mac app (optional): builds ~/Applications/Crosswire.app
 ./mac/build.sh
+
+# 4. Background server (optional): runs from login, even with the Mac app closed
+./mac/install-agent.sh     # ./mac/install-agent.sh remove to undo
 ```
+
+**On your iPhone:** open `http://<your-mac>.local:8765` in Safari (the name is under System Settings → General → Sharing → Local hostname), then tap Share → **Add to Home Screen**. With Tailscale, use the Mac's Tailscale name instead (`http://<mac-name>:8765`). That address then works from anywhere.
 
 Without Ollama, Crosswire still fetches and groups stories by text similarity. The status line says the model is unavailable.
 
@@ -135,6 +145,8 @@ mac/main.swift     native app: window, reading pane, reader view, accounts, noti
 mac/extract.js     pulls the article out of a page for reader view (strips banners, spots paywalls)
 mac/Readability.js Mozilla's article extractor (Apache-2.0, vendored)
 mac/build.sh       builds and ad-hoc signs Crosswire.app
+mac/install-agent.sh  keeps the server running in the background (launchd), for the iPhone app
+static/manifest.webmanifest, static/icons/  iPhone home-screen app manifest and icons
 ```
 
 ## A note on content

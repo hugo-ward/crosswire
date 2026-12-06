@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Crosswire</title>
+<!-- iPhone home-screen app: Safari → Share → Add to Home Screen -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crosswire">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
 <style>
   :root {
     --bg: #f6f3ee; --card: #fffdf9; --ink: #1d1b18; --muted: #6f6a62; --line: #e4ded4;
@@ -180,6 +189,49 @@
   .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
     border-radius: 999px; padding: 8px 8px 8px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 18px rgba(0,0,0,.2); z-index: 9; }
   .toast button { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 2px 10px; }
+
+  /* ---- Phone (the iPhone home-screen app) ---- */
+  header { padding-top: env(safe-area-inset-top); }
+  .bar, .status, main { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  .pill, .toast { bottom: calc(22px + env(safe-area-inset-bottom)); }
+  @media (max-width: 700px) {
+    body { -webkit-text-size-adjust: 100%; }
+    .bar { padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); gap: 8px 10px; }
+    .brand { font-size: 21px; }
+    .bar .grow, #keys { display: none; }
+    #refresh { order: 1; margin-left: auto; }
+    /* tabs: one row you swipe sideways */
+    nav { order: 2; width: calc(100% + 28px); margin: 0 -14px; padding: 0 14px; overflow-x: auto; flex-wrap: nowrap;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    nav::-webkit-scrollbar, .src-toggle::-webkit-scrollbar { display: none; }
+    nav button { white-space: nowrap; padding: 7px 11px; flex: none; }
+    .search { order: 3; flex: 1; width: auto; min-width: 0; font-size: 16px; padding: 7px 10px; } /* 16px: no zoom on focus */
+    label.chk { order: 3; }
+    .src-toggle { order: 4; width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+    .src-toggle button { flex: none; padding: 4px 11px; }
+    .status { padding: 0 14px 6px; gap: 10px; flex-wrap: wrap; font-size: 11px; }
+    main { padding: 12px 10px calc(80px + env(safe-area-inset-bottom)); }
+    .story { padding: 13px 13px 11px; border-radius: 11px; margin-bottom: 10px; }
+    .s-actions { margin-left: 0; width: 100%; flex-wrap: wrap; }
+    .s-actions button { padding: 5px 11px; }
+    .s-body { gap: 12px; }
+    .summary h4 { margin-top: 14px; }
+    .single { grid-template-columns: 1fr; gap: 4px; padding: 12px 13px; }
+    .single .badge { padding-top: 0; }
+    .b-head h1, .t-head h1 { font-size: 26px; }
+    .b-item { grid-template-columns: 26px 1fr; padding: 12px 2px; }
+    .b-item h3, .t-entry h3 { font-size: 18px; }
+    .links a { padding: 3px 10px; }  /* bigger tap targets */
+    .qbtn { line-height: 22px; padding: 0 9px; }
+    .star { padding: 2px 6px; font-size: 16px; }
+    .reader { max-width: none; }
+    .r-card { padding: 18px 18px 14px; height: calc(100dvh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 320px; }
+    .r-card h2 { font-size: 24px; }
+    .r-sum { font-size: 17px; }
+    .r-nav, .r-hint { display: none; }
+    .help > div { min-width: 0; margin: 16px; }
+  }
+  @media (hover: none) { .ghost:hover { border-color: var(--line); } }
 </style>
 </head>
 <body>
@@ -705,6 +757,8 @@ fetch("/api/config").then(r => r.json()).then(c => { CFG = c; loadSrcPrefs(); re
 pollStatus();
 refreshCount();
 setInterval(pollStatus, 8000);
+// The phone app is often suspended in the background: catch up as soon as it's opened again.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollStatus(); refreshCount(); } });
 </script>
 </body>
 </html>
