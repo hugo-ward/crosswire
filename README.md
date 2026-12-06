@@ -33,6 +33,7 @@ Crosswire pulls the public RSS feeds of the FT, WSJ and NYT, Swedish media and A
 - **AI.** News and analysis from SemiAnalysis, Import AI, Interconnects, One Useful Thing, Simon Willison, MIT Technology Review, The Verge, TechCrunch, Ars Technica and The Decoder. It uses its own editor perspective for ranking, and in-depth newsletter analysis counts as news. It looks back 7 days instead of 3, since newsletters publish weekly.
 - **Sverige.** Swedish news from SVT, Ekot, DN, SvD and DI. The Briefing shows the top Swedish stories machine-translated into idiomatic English.
 - **Pursuits.** Fun reads in the spirit of Bloomberg Pursuits: film, TV, books, music, food, travel and style from FT Life & Arts, WSJ Off Duty and NYT Arts. Ranked by how enjoyable a read is, never marked as breaking, and it looks back 7 days.
+- **Sports.** Three sub-tabs: **F1** (formula1.com, BBC, Autosport, The Race), **Premier League** (BBC, Sky Sports) and **Other sports** (BBC Sport's tennis, golf, cricket, rugby, athletics, cycling, boxing and Champions League feeds, plus ESPN), which leaves out anything about F1 or Premier League clubs. Rated by a sports editor's judgement and never marked as breaking. The Sports tab reopens the sub-tab you used last.
 - **Following + timelines.** Follow any story or keywords. New stories on that topic are picked up automatically, and **Timeline** shows two weeks of coverage on the topic day by day.
 - **Reader.** Pick articles with **+ Reader** and go through them as swipeable cards (trackpad swipe, drag, or arrow keys).
 - **Saved.** Star articles to keep them past the 14-day cleanup.
@@ -115,7 +116,8 @@ Without Ollama, Crosswire still fetches and groups stories by text similarity. T
 | Key | What it does |
 |---|---|
 | `sources` | Outlet → section → RSS/Atom URL. A section named `Home` is treated as the homepage, and its order counts toward ranking. |
-| `regions` | Which outlets appear in which tab (`world`, `sweden`, `ai`). |
+| `regions` | Which outlets appear in which tab (`world`, `sweden`, `ai`, `pursuits`, and the Sports sub-tabs `f1`, `pl`, `sport`). |
+| `region_exclude` | A regex per tab; matching stories are left out of it (keeps F1 and Premier League stories out of Other sports). |
 | `colors` | Each outlet's accent colour. |
 | `refresh_minutes`, `window_hours`, `keep_days` | Fetch interval, how far back the news tabs look, and how long articles are kept. |
 | `region_window_hours` | A longer look-back for specific tabs (AI and Pursuits use 168 h). |

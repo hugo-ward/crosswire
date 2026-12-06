@@ -181,6 +181,15 @@ def rss_items(root):
 
 
 REGION_OF = {src: reg for reg, srcs in CONFIG["regions"].items() for src in srcs}
+SPORTS = {"f1", "pl", "sport"}          # the Sports tab's sub-tabs
+NO_ALERTS = {"pursuits"} | SPORTS       # tabs that never show "breaking" or send notifications
+# a tab can drop stories that belong to another tab (Other sports leaves out F1 and the Premier League)
+EXCLUDE = {r: re.compile(rx, re.I) for r, rx in CONFIG.get("region_exclude", {}).items()}
+
+
+def excluded(a, region):
+    rx = EXCLUDE.get(region)
+    return bool(rx and (rx.search(a["title"]) or rx.search(a.get("summary") or "")))
 
 
 def window_hours(region=None):
@@ -427,7 +436,7 @@ def importance(a):
     """1-5. The local LLM's rating if we have it, else a rough guess."""
     if a.get("importance"):
         return a["importance"]
-    if REGION_OF.get(a["source"]) == "pursuits":
+    if REGION_OF.get(a["source"]) in NO_ALERTS:
         return 3
     if a["section"] == "Opinion" or SOFT.search(a["title"]):
         return 1.5
@@ -435,8 +444,8 @@ def importance(a):
 
 
 def is_breaking(g):
-    if REGION_OF.get(g["items"][0]["source"]) == "pursuits":
-        return False   # fun reads are never "breaking"
+    if REGION_OF.get(g["items"][0]["source"]) in NO_ALERTS:
+        return False   # fun reads and sport are never "breaking"
     age_h = (time.time() - g["items"][0]["published"]) / 3600
     return age_h < 3 and max(importance(a) for a in g["items"]) >= 4
 
@@ -485,7 +494,7 @@ def window_by_region():
     regions = defaultdict(list)
     for a in arts:
         reg = REGION_OF.get(a["source"], "world")
-        if a["published"] >= time.time() - window_hours(reg) * 3600 or a["saved"]:
+        if (a["published"] >= time.time() - window_hours(reg) * 3600 or a["saved"]) and not excluded(a, reg):
             regions[reg].append(a)
     return arts, regions
 
@@ -507,7 +516,11 @@ EDITOR = {"world": "the front-page editor of a serious international newspaper",
           "sweden": "the front-page editor of a serious Swedish national newspaper, writing for readers in Sweden",
           "pursuits": ("the editor of a weekend culture and lifestyle section, like Bloomberg Pursuits or FT Weekend, "
                        "choosing the most enjoyable reads: films, TV, books, music, art, food, travel, style, "
-                       "cars and homes")}
+                       "cars and homes"),
+          "f1": "the Formula 1 correspondent of a major sports desk, writing for fans who follow every race weekend",
+          "pl": "the Premier League editor of a major sports desk, writing for fans who follow English top-flight football",
+          "sport": ("the sports editor of a major international newspaper, covering every sport except Formula 1 "
+                    "and the Premier League")}
 
 
 def llm_pass():
@@ -544,6 +557,11 @@ def llm_pass():
                          "This is a section of fun, absorbing reads, not hard news. Rate by how interesting and enjoyable "
                          "each piece is: big film/TV/book releases, standout reviews, profiles, great travel and food "
                          "writing, and anything people will be talking about rate high.\n\n" if region == "pursuits" else
+                         "1 = filler: betting tips, fantasy picks, quizzes, live-blog shells, ticket and TV listings\n"
+                         "This is a sports section. Judge importance within sport: results of big races and matches, "
+                         "title deciders, major transfers and signings, manager or team-principal changes, injuries "
+                         "to star players and rule changes rate high; routine previews and quotes rate low.\n\n"
+                         if region in SPORTS else
                          "1 = not news: opinion, columns, features, lifestyle, explainers, roundups, newsletters, photo galleries\n\n")
                       + "\n".join(f"{n + 1}. [{a['section']}] {a['title']} — {a['summary']}" for n, a in enumerate(batch))
                       + f"\n\nReturn JSON {{\"scores\": [...]}} with exactly {len(batch)} integers, in the same order.")
@@ -771,7 +789,7 @@ def alert_time(g):
     None if the story never got there (and always for Pursuits)."""
     first_by_source = {}
     for a in sorted(g["items"], key=lambda a: a["published"]):
-        if REGION_OF.get(a["source"]) == "pursuits" or importance(a) < 5:
+        if REGION_OF.get(a["source"]) in NO_ALERTS or importance(a) < 5:
             continue
         if NOT_NEWS.search(a["title"]) or NOT_NEWS.search(a.get("section") or ""):
             continue
@@ -953,7 +971,7 @@ def stories(params):
     english = params.get("lang") == "en"
 
     arts = [a for a in load_window(window_hours(region if region in CONFIG["regions"] else None))
-            if a["source"] in sources]
+            if a["source"] in sources and not excluded(a, REGION_OF.get(a["source"], "world"))]
     if view == "saved":
         arts = [a for a in arts if a["saved"]]
     groups, _ = cluster(arts) if arts else ([], [])

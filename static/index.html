@@ -47,6 +47,9 @@
   .ghost { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 13px; }
   .ghost:hover { border-color: var(--muted); }
   label.chk { font-size: 13px; color: var(--muted); display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .subbar { max-width: 1240px; margin: 0 auto; padding: 0 24px 8px; }
+  .subbar[hidden] { display: none; }
+  #subtabs button { font-size: 13px; padding: 4px 10px; }
   .status { font-size: 12px; color: var(--muted); max-width: 1240px; margin: 0 auto; padding: 0 24px 8px; display: flex; gap: 14px; }
   .status .warn { color: var(--accent); }
 
@@ -192,7 +195,7 @@
 
   /* ---- Phone (the iPhone home-screen app) ---- */
   header { padding-top: env(safe-area-inset-top); }
-  .bar, .status, main { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  .bar, .subbar, .status, main { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
   .pill, .toast { bottom: calc(22px + env(safe-area-inset-bottom)); }
   @media (max-width: 700px) {
     body { -webkit-text-size-adjust: 100%; }
@@ -209,6 +212,7 @@
     label.chk { order: 3; }
     .src-toggle { order: 4; width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
     .src-toggle button { flex: none; padding: 4px 11px; }
+    .subbar { padding: 0 14px 6px; }
     .status { padding: 0 14px 6px; gap: 10px; flex-wrap: wrap; font-size: 11px; }
     main { padding: 12px 10px calc(80px + env(safe-area-inset-bottom)); }
     .story { padding: 13px 13px 11px; border-radius: 11px; margin-bottom: 10px; }
@@ -245,6 +249,7 @@
       <button data-v="top" data-r="ai" title="AI news and analysis: SemiAnalysis, Import AI, MIT Technology Review and more">AI</button>
       <button data-v="top" data-r="sweden" title="Swedish news, most important first">Sverige</button>
       <button data-v="top" data-r="pursuits" title="Fun reads: film, TV, books, food, travel and style from FT, WSJ and NYT">Pursuits</button>
+      <button data-v="top" data-sub="sports" title="Sport: Formula 1, the Premier League and everything else">Sports</button>
       <button data-v="following">Following</button>
       <button data-v="reader" title="Articles you picked to read, as swipeable cards">Reader<span class="count" id="rcount"></span></button>
       <button data-v="saved">Saved</button>
@@ -255,6 +260,13 @@
     <label class="chk"><input type="checkbox" id="hideRead"> Hide read</label>
     <button class="ghost" id="refresh">Refresh</button>
     <button class="ghost" id="keys" title="Keyboard shortcuts (?)">?</button>
+  </div>
+  <div class="subbar" id="subbar" hidden>
+    <nav id="subtabs">
+      <button data-v="top" data-r="f1" title="Formula 1: formula1.com, BBC, Autosport and The Race">F1</button>
+      <button data-v="top" data-r="pl" title="Premier League: BBC and Sky Sports">Premier League</button>
+      <button data-v="top" data-r="sport" title="Every other sport: tennis, golf, cricket, rugby, cycling and more">Other sports</button>
+    </nav>
   </div>
   <div class="status" id="status"></div>
 </header>
@@ -605,14 +617,23 @@ async function pollStatus() {
 
 document.addEventListener("click", async e => {
   const t = e.target;
-  const tab = t.closest("#tabs button");
+  const tab = t.closest("#tabs button, #subtabs button");
   if (tab) {
+    // a tab with sub-tabs (Sports) opens the sub-tab you used last
+    if (tab.dataset.sub) {
+      const r = localStorage.getItem("sub:" + tab.dataset.sub) || "f1";
+      return ($(`#subtabs button[data-r="${r}"]`) || $("#subtabs button")).click();
+    }
+    const sub = !!tab.closest("#subtabs");
+    if (sub) localStorage.setItem("sub:sports", tab.dataset.r);
     st.view = tab.dataset.v;
     // Following, Reader and Saved span every paper; the news tabs are per region
     st.region = tab.dataset.r || (["following", "saved", "reader"].includes(st.view) ? "all" : "world");
     st.lang = tab.dataset.lang || "";
     loadSrcPrefs(); renderSrcToggles();
-    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b === tab));
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", sub ? b.dataset.sub === "sports" : b === tab));
+    document.querySelectorAll("#subtabs button").forEach(b => b.classList.toggle("on", b === tab));
+    $("#subbar").hidden = !sub;
     window.scrollTo(0, 0);
     return load();
   }
