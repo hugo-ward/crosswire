@@ -276,7 +276,17 @@
 <script>
 let CFG = { regions: {}, colors: {} };
 // colour for a paper: CSS variable if defined (adapts to dark mode), else the configured colour
-const color = s => getComputedStyle(document.documentElement).getPropertyValue("--" + s.toLowerCase()).trim() || CFG.colors[s] || "#888";
+const DARK = matchMedia("(prefers-color-scheme: dark)");
+// a paper's colour; in dark mode, colours too dark to read on the dark background are lightened
+const color = s => {
+  const c = getComputedStyle(document.documentElement).getPropertyValue("--" + s.toLowerCase()).trim() || CFG.colors[s] || "#888";
+  if (!DARK.matches || !/^#[0-9a-f]{6}$/i.test(c)) return c;
+  const rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const lum = rgb.reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0) / 255;
+  if (lum >= .2) return c;
+  const t = (.2 - lum) / .2 * .5 + .5;  // the darker it is, the more it moves toward light grey
+  return "#" + rgb.map(v => Math.round(v + (0xe0 - v) * t).toString(16).padStart(2, "0")).join("");
+};
 const regionSources = () => st.region === "all" ? Object.values(CFG.regions).flat() : (CFG.regions[st.region] || []);
 const st = {
   view: "top", region: "world", lang: "", q: "", sources: new Set(),
